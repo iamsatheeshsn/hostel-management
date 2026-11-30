@@ -1,0 +1,55 @@
+# Checks every push and pull request: installs dependencies, creates the database from the
+# migrations, type-checks and builds the app. Deployment is not set up yet (the app needs a
+# Node.js server with MySQL / MariaDB; see "Running in Production" in the README).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      # Throwaway database for the build only
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "3306"
+      DATABASE_USER: root
+      DATABASE_PASSWORD: ci-only-root
+      DATABASE_NAME: hostel_management
+      # Placeholder values so the build can run; real ones live only on the server
+      AUTH_SECRET: ci-build-placeholder-secret-not-used-in-production
+      QR_MASTER_KEY: ci-build-placeholder-key
+      HMS_DISABLE_JOBS: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create the database from the migrations
+        run: npm run db:migrate
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
