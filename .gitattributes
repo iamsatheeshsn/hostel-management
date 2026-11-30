@@ -1,0 +1,7 @@
+# Never change line endings in these
+*.pdf binary
+*.sqlite binary
+*.jpg binary
+*.png binary
+*.webp binary
+*.docx binary
