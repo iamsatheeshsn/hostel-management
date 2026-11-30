@@ -289,8 +289,9 @@ function open(): DatabaseSync {
 
   if (fresh) {
     // New passwords for this copy (the snapshot holds no real password hashes)
-    const admin = process.env.SEED_ADMIN_PASSWORD;
-    const demo = process.env.SEED_DEMO_PASSWORD;
+    // Trimmed: a pasted value can pick up a stray space or line break
+    const admin = process.env.SEED_ADMIN_PASSWORD?.trim();
+    const demo = process.env.SEED_DEMO_PASSWORD?.trim();
     if (admin) d.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE role = 'admin'").run(bcrypt.hashSync(admin, 10));
     if (demo) d.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE role <> 'admin'").run(bcrypt.hashSync(demo, 10));
     // Only whether each password is set (never the values), so sign-in problems can be told apart in the logs
