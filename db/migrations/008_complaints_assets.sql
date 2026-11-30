@@ -69,7 +69,8 @@ CREATE TABLE assets (
   KEY ix_asset_room (room_id),
   KEY ix_asset_place (place_id),
   KEY ix_asset_type (asset_type_id, status),
-  CONSTRAINT ck_asset_one_location CHECK (room_id IS NULL OR place_id IS NULL),
+  -- An asset is in a room OR a place (or neither = store). The app enforces this (lib/assets.ts):
+  -- MySQL 8 and newer MariaDB don't allow a CHECK on columns with ON DELETE SET NULL foreign keys.
   CONSTRAINT fk_asset_type FOREIGN KEY (asset_type_id) REFERENCES asset_types(id),
   CONSTRAINT fk_asset_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
   CONSTRAINT fk_asset_place FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE SET NULL,
