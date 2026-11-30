@@ -1,0 +1,19 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getSession } from "@/lib/auth";
+import { serve } from "@/lib/serving";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  const session = await getSession();
+  if (!session || !["canteen", "admin"].includes(session.role)) return NextResponse.json({ status: "rejected", message: "Please sign in again." }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as { token?: string; studentId?: number; meal?: string; extra?: boolean };
+  const result = await serve({
+    token: typeof body.token === "string" ? body.token.slice(0, 200) : undefined,
+    studentId: body.token ? undefined : Number(body.studentId) || undefined,
+    mealCode: body.meal || null,
+    extra: !!body.extra,
+    staffId: session.uid,
+  });
+  return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+}

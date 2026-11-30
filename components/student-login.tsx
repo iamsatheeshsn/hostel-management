@@ -1,0 +1,79 @@
+import { BellRing, DoorOpen, QrCode } from "lucide-react";
+import { StudentLoginForm } from "@/app/login/student-login-form";
+import { CAPTURE_INSTALL_SCRIPT, InstallStudentApp } from "@/components/student-pwa";
+
+const FEATURES = [
+  { icon: QrCode, label: "Meal QR" },
+  { icon: DoorOpen, label: "Leave" },
+  { icon: BellRing, label: "Alerts" },
+];
+
+/**
+ * Sign-in screen of the installable student app. Built like a phone app: a branded top area and a
+ * bottom sheet with the form. On a computer it is shown inside a phone-sized frame.
+ */
+export function StudentLogin({ college, next }: { college: string; next?: string }) {
+  return (
+    <div data-portal="student" className="min-h-dvh">
+      {/* Keeps the browser's install offer if it arrives before the page has finished loading */}
+      <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_SCRIPT }} />
+      <div className="relative isolate flex min-h-dvh justify-center overflow-clip bg-ink-950 sm:items-center sm:py-8">
+        {/* Page backdrop (visible around the phone frame on larger screens) */}
+        <div className="grain absolute inset-0 -z-20" />
+        <div className="dots absolute inset-0 -z-20 opacity-60" />
+
+        {/* The app: full screen on a phone, a phone-sized frame on a computer */}
+        <div className="relative isolate w-full overflow-clip bg-ink-950 text-white sm:h-[min(860px,calc(100dvh-4rem))] sm:max-w-[400px] sm:rounded-[44px] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-white/15">
+          {/* App backdrop, clipped on its own so it can never widen the screen */}
+          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+            <div className="absolute -left-24 top-10 size-80 rounded-full bg-brand-600/40 blur-[90px]" />
+            <div className="absolute -right-20 top-48 size-64 rounded-full bg-saffron-400/20 blur-[90px]" />
+            <div className="dots absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_60%)]" />
+          </div>
+
+          {/* Scrolls inside the frame when the window is short */}
+          <div className="flex min-h-dvh flex-col sm:h-full sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
+
+          {/* Top area: app identity */}
+          <div className="flex flex-1 flex-col px-6 pb-8 pt-[max(1rem,env(safe-area-inset-top))] [@media(max-height:720px)]:pb-5">
+            <div className="pt-3">
+              <InstallStudentApp />
+            </div>
+
+            <div className="my-auto flex flex-col items-center pt-6 text-center animate-fade-up [@media(max-height:720px)]:pt-3">
+              <div className="relative">
+                <div className="absolute inset-0 -z-10 scale-125 rounded-[30px] bg-brand-500/40 blur-2xl" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/pwa-icon/192" alt="" className="size-[84px] rounded-[26px] shadow-xl shadow-black/40 ring-1 ring-white/20 [@media(max-height:720px)]:size-16 [@media(max-height:720px)]:rounded-[20px]" />
+              </div>
+              <h1 className="mt-5 font-display text-[2rem] [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-[1.7rem] font-semibold leading-none tracking-tight">Hostelry</h1>
+              <p className="mt-2 text-sm text-ink-300">{college}</p>
+
+              <ul className="mt-6 flex gap-2 [@media(max-height:720px)]:hidden">
+                {FEATURES.map(({ icon: Icon, label }) => (
+                  <li key={label} className="flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-ink-300 ring-1 ring-white/10">
+                    <Icon className="size-3.5 text-saffron-300" /> {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom sheet: the form */}
+          <div className="relative shrink-0 rounded-t-[32px] bg-white px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 text-body shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.6)] animate-fade-up [animation-delay:60ms]">
+            <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-line-strong [@media(max-height:720px)]:mb-3" aria-hidden />
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-900">Welcome back</h2>
+            <p className="mb-5 mt-1 text-sm text-muted [@media(max-height:720px)]:mb-4">Sign in with your college email or mobile number.</p>
+
+            <StudentLoginForm next={next} />
+
+            <p className="mt-5 text-center text-xs leading-relaxed text-muted">
+              Forgot your password? Ask the hostel office to reset it.
+            </p>
+          </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,134 @@
+import { execute, isDuplicate, query, queryOne } from "./db";
+import { currentMeal, getMeals, localDate, mealEnded, type MealType } from "./meals";
+import { getSettings } from "./settings";
+import { parseToken } from "./qr-token";
+import { verifyToken } from "./qr";
+
+export type ScanStudent = { id: number; full_name: string; reg_no: string; food_preference: string; room_number: string | null; block_code: string | null; photo_v: number | null };
+
+export type ScanResult =
+  | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string }
+  | { status: "duplicate"; student: ScanStudent; meal: string; servedAt: string }
+  | { status: "not_booked"; student: ScanStudent; meal: string; reason: string }
+  | { status: "rejected"; message: string; student?: ScanStudent };
+
+async function loadStudent(id: number) {
+  return queryOne<ScanStudent & { status: string; mobile: string; email: string; qr_salt: string }>(
+    `SELECT s.id, s.full_name, s.reg_no, s.food_preference, s.status, s.mobile, s.email, s.qr_salt, r.room_number, b.code AS block_code,
+            IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v
+       FROM students s
+       LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.end_date IS NULL
+       LEFT JOIN rooms r ON r.id = ra.room_id
+       LEFT JOIN blocks b ON b.id = r.block_id
+      WHERE s.id = ?`,
+    [id]
+  );
+}
+
+const pick = (s: ScanStudent): ScanStudent => ({ id: s.id, full_name: s.full_name, reg_no: s.reg_no, food_preference: s.food_preference, room_number: s.room_number, block_code: s.block_code, photo_v: s.photo_v });
+
+/** Resolve which meal is being served: the one chosen at the counter, else the one in its time window. */
+export async function resolveMeal(code?: string | null): Promise<MealType | null> {
+  const meals = await getMeals();
+  if (code) return meals.find((m) => m.code === code) ?? null;
+  return currentMeal(meals);
+}
+
+export async function serve(opts: { token?: string; studentId?: number; mealCode?: string | null; extra?: boolean; staffId: number }): Promise<ScanResult> {
+  const meal = await resolveMeal(opts.mealCode);
+  if (!meal) return { status: "rejected", message: "No meal is being served right now. Choose a meal at the top." };
+  const date = localDate();
+
+  let student: Awaited<ReturnType<typeof loadStudent>> = null;
+  let method: "qr" | "manual" = "manual";
+  if (opts.token) {
+    method = "qr";
+    const parsed = parseToken(opts.token);
+    if (!parsed) return { status: "rejected", message: "This is not a hostel meal QR." };
+    student = await loadStudent(parsed.studentId);
+    if (!student) return { status: "rejected", message: "Unknown student QR." };
+    const settings = await getSettings();
+    const v = verifyToken(opts.token, () => student, Number(settings.qr_slot_seconds) || 30, Number(settings.qr_skew_slots) || 1);
+    if (!v.ok) {
+      return {
+        status: "rejected",
+        student: pick(student),
+        message: v.reason === "expired" ? "QR has expired. Ask the student to open the live QR (no screenshots)." : "QR could not be verified. It may be copied or from an old phone.",
+      };
+    }
+  } else if (opts.studentId) {
+    student = await loadStudent(opts.studentId);
+    if (!student) return { status: "rejected", message: "Student not found." };
+  } else {
+    return { status: "rejected", message: "Nothing to scan." };
+  }
+
+  if (student.status === "vacated" || student.status === "suspended") {
+    return { status: "rejected", student: pick(student), message: student.status === "vacated" ? "This student has left the hostel." : "This student is suspended." };
+  }
+
+  const existing = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
+  if (existing) return { status: "duplicate", student: pick(student), meal: meal.name, servedAt: existing.served_at };
+
+  const avail = await queryOne<{ available: number }>("SELECT available FROM meal_availability WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
+  const planned = avail?.available === 1;
+  if (!planned && !opts.extra) {
+    return {
+      status: "not_booked",
+      student: pick(student),
+      meal: meal.name,
+      reason: student.status === "on_leave" ? "Student is marked on leave." : avail ? "Marked as not eating this meal." : "No booking for this meal.",
+    };
+  }
+
+  try {
+    await execute(
+      "INSERT INTO meal_servings (student_id, meal_date, meal_code, served_by, method, planned, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [student.id, date, meal.code, opts.staffId, method, planned ? 1 : 0, planned ? null : "extra"]
+    );
+  } catch (err) {
+    if (isDuplicate(err)) {
+      const again = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
+      return { status: "duplicate", student: pick(student), meal: meal.name, servedAt: again?.served_at ?? "" };
+    }
+    throw err;
+  }
+  const row = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
+  return { status: "served", student: pick(student), planned, meal: meal.name, servedAt: row?.served_at ?? "" };
+}
+
+export type MealStat = MealType & { booked: number; served: number; plannedServed: number; extra: number; missed: number; notBooked: number; ended: boolean; veg: number; nonVeg: number };
+
+/** Booked / served / missed counts for every meal on a date. */
+export async function mealStats(date: string): Promise<MealStat[]> {
+  const meals = await getMeals();
+  const [booked, served, residents] = await Promise.all([
+    query<{ meal_code: string; n: number; veg: number }>(
+      `SELECT ma.meal_code, COUNT(*) AS n, SUM(s.food_preference = 'veg') AS veg FROM meal_availability ma JOIN students s ON s.id = ma.student_id
+        WHERE ma.meal_date = ? AND ma.available = 1 GROUP BY ma.meal_code`,
+      [date]
+    ),
+    query<{ meal_code: string; n: number; planned: number }>("SELECT meal_code, COUNT(*) AS n, SUM(planned) AS planned FROM meal_servings WHERE meal_date = ? GROUP BY meal_code", [date]),
+    queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM students WHERE status IN ('active','on_leave')"),
+  ]);
+  const now = new Date();
+  return meals.map((m) => {
+    const b = booked.find((x) => x.meal_code === m.code);
+    const s = served.find((x) => x.meal_code === m.code);
+    const bookedN = Number(b?.n ?? 0);
+    const plannedServed = Number(s?.planned ?? 0);
+    const ended = mealEnded(m, date, now);
+    return {
+      ...m,
+      booked: bookedN,
+      veg: Number(b?.veg ?? 0),
+      nonVeg: bookedN - Number(b?.veg ?? 0),
+      served: Number(s?.n ?? 0),
+      plannedServed,
+      extra: Number(s?.n ?? 0) - plannedServed,
+      missed: ended ? Math.max(0, bookedN - plannedServed) : 0,
+      notBooked: Math.max(0, Number(residents?.n ?? 0) - bookedN),
+      ended,
+    };
+  });
+}

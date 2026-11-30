@@ -1,0 +1,42 @@
+# Checks every push: installs dependencies, creates the database from the migrations,
+# type-checks and builds the app. Deployment is not set up yet (the app needs a Node.js
+# server with MySQL / MariaDB; see "Running in Production" in the README).
+
+stages:
+  - check
+
+build:
+  stage: check
+  image: node:22
+  services:
+    - name: mariadb:10.6
+      alias: db
+  variables:
+    # Throwaway database for the build only
+    MARIADB_ROOT_PASSWORD: ci-only-root
+    DATABASE_HOST: db
+    DATABASE_PORT: "3306"
+    DATABASE_USER: root
+    DATABASE_PASSWORD: ci-only-root
+    DATABASE_NAME: hostel_management
+    # Placeholder values so the build can run; real ones live only on the server
+    AUTH_SECRET: ci-build-placeholder-secret-not-used-in-production
+    QR_MASTER_KEY: ci-build-placeholder-key
+    HMS_DISABLE_JOBS: "1"
+    NEXT_TELEMETRY_DISABLED: "1"
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --cache .npm --prefer-offline
+    # Wait for the database to accept connections
+    - for i in $(seq 1 30); do node -e "require('mysql2/promise').createConnection({host:'db',user:'root',password:process.env.DATABASE_PASSWORD}).then(c=>c.end()).then(()=>process.exit(0),()=>process.exit(1))" && break; sleep 2; done
+  script:
+    - npm run db:migrate
+    - npm run typecheck
+    - npm run build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "web"

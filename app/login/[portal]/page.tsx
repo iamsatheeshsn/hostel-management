@@ -1,0 +1,43 @@
+import type { Metadata, Viewport } from "next";
+import { notFound, redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
+import { HOME, ROLES, type Role } from "@/lib/session";
+import { PORTALS } from "@/lib/portals";
+import { getSettings } from "@/lib/settings";
+import { LoginScreen } from "@/components/login-screen";
+
+const asRole = (v: string) => (ROLES.includes(v as Role) ? (v as Role) : null);
+
+export async function generateMetadata({ params }: { params: Promise<{ portal: string }> }): Promise<Metadata> {
+  const role = asRole((await params).portal);
+  const title = role ? `${PORTALS[role].title} sign in` : "Sign in";
+  // The student sign-in page is part of the installable student app
+  if (role === "student")
+    return {
+      title,
+      manifest: "/student.webmanifest",
+      appleWebApp: { capable: true, title: "Hostelry", statusBarStyle: "black-translucent" },
+      icons: { apple: "/pwa-icon/180" },
+    };
+  return { title };
+}
+
+export async function generateViewport({ params }: { params: Promise<{ portal: string }> }): Promise<Viewport> {
+  const role = asRole((await params).portal);
+  return role === "student" ? { themeColor: "#0f0718", width: "device-width", initialScale: 1, viewportFit: "cover" } : { themeColor: "#0d1b18" };
+}
+
+export default async function PortalLogin({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ portal: string }>;
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const role = asRole((await params).portal);
+  if (!role) notFound();
+  const session = await getSession();
+  if (session) redirect(HOME[session.role]);
+  const [{ next }, settings] = await Promise.all([searchParams, getSettings()]);
+  return <LoginScreen role={role} college={settings.college_name || "College Hostel"} next={next} />;
+}

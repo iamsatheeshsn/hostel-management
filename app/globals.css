@@ -1,0 +1,439 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --color-ink-950: #08110f;
+  --color-ink-900: #0d1b18;
+  --color-ink-800: #142824;
+  --color-ink-700: #1d3832;
+  --color-ink-600: #2a4b44;
+  --color-ink-400: #7f9a93;
+  --color-ink-300: #a9bdb7;
+
+  --color-brand-50: #ecf7f2;
+  --color-brand-100: #d3eee2;
+  --color-brand-200: #a8dcc6;
+  --color-brand-300: #71c3a3;
+  --color-brand-400: #3fa883;
+  --color-brand-500: #1f8c69;
+  --color-brand-600: #157256;
+  --color-brand-700: #125b46;
+  --color-brand-800: #0f4838;
+  --color-brand-900: #0c3a2e;
+
+  --color-saffron-50: #fef8ec;
+  --color-saffron-100: #fcecc9;
+  --color-saffron-300: #f6c66f;
+  --color-saffron-400: #f2b04a;
+  --color-saffron-500: #e59526;
+  --color-saffron-600: #c27515;
+  --color-saffron-700: #9a5a12;
+
+  --color-canvas: #f5f3ee;
+  --color-line: #e6e2d8;
+  --color-line-strong: #d6d1c4;
+  --color-muted: #6a746f;
+  --color-body: #1a2421;
+
+  --shadow-card: 0 1px 2px rgb(16 32 28 / 0.04), 0 4px 16px -6px rgb(16 32 28 / 0.08);
+  --shadow-pop: 0 12px 40px -12px rgb(16 32 28 / 0.28);
+  --radius-xl2: 1.25rem;
+
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-screen-in: screen-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  @keyframes screen-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+  }
+  ::selection { background: var(--color-brand-200); color: var(--color-ink-900); }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+}
+
+@utility num {
+  font-family: var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+@utility grain {
+  background-image:
+    radial-gradient(1200px 500px at 110% -10%, color-mix(in srgb, var(--color-brand-500) 38%, transparent), transparent 60%),
+    radial-gradient(700px 400px at -20% 110%, color-mix(in srgb, var(--color-saffron-400) 22%, transparent), transparent 60%);
+}
+
+/* Soft dotted texture used behind sign-in screens */
+@utility dots {
+  background-image: radial-gradient(color-mix(in srgb, white 9%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@utility stripes {
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.045) 0 6px, transparent 6px 12px);
+}
+
+@layer base {
+  * { scrollbar-width: thin; scrollbar-color: rgb(127 154 147 / 0.35) transparent; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: #fff !important; }
+  * { box-shadow: none !important; }
+}
+
+@layer base {
+/* ---------- Portal themes: every colour in a portal follows its own palette ---------- */
+[data-portal="admin"] { background-color: var(--color-canvas); }
+[data-portal="warden"] {
+  --color-ink-950: #090b1a;
+  --color-ink-900: #0f1330;
+  --color-ink-800: #181d45;
+  --color-ink-700: #232a5c;
+  --color-ink-600: #343c75;
+  --color-ink-400: #8a90c0;
+  --color-ink-300: #b3b8dd;
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #dfe2ff;
+  --color-brand-200: #c2c7ff;
+  --color-brand-300: #9aa1fb;
+  --color-brand-400: #737bf3;
+  --color-brand-500: #5559e6;
+  --color-brand-600: #4541cc;
+  --color-brand-700: #3833a5;
+  --color-brand-800: #2f2c84;
+  --color-brand-900: #282869;
+  --color-saffron-50: #fffbeb;
+  --color-saffron-100: #fef3c7;
+  --color-saffron-300: #fcd56b;
+  --color-saffron-400: #fbbf24;
+  --color-saffron-500: #f59e0b;
+  --color-saffron-600: #d97706;
+  --color-saffron-700: #b45309;
+  --color-canvas: #f4f4fb;
+  --color-line: #e4e5f1;
+  --color-line-strong: #d2d4e6;
+  --color-muted: #6b6f86;
+  --color-body: #1b1d2e;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+[data-portal="canteen"] {
+  --color-ink-950: #1a0e08;
+  --color-ink-900: #2a160d;
+  --color-ink-800: #3a2014;
+  --color-ink-700: #4e2c1c;
+  --color-ink-600: #6a3d27;
+  --color-ink-400: #b08a73;
+  --color-ink-300: #d1b4a0;
+  --color-brand-50: #fff3ee;
+  --color-brand-100: #ffe2d6;
+  --color-brand-200: #ffc3ab;
+  --color-brand-300: #ff9b78;
+  --color-brand-400: #f9734a;
+  --color-brand-500: #ec5528;
+  --color-brand-600: #d0421b;
+  --color-brand-700: #ab3418;
+  --color-brand-800: #8a2c19;
+  --color-brand-900: #712718;
+  --color-saffron-50: #fffbea;
+  --color-saffron-100: #fff2c2;
+  --color-saffron-300: #ffd84d;
+  --color-saffron-400: #fcc419;
+  --color-saffron-500: #f2a90a;
+  --color-saffron-600: #d18705;
+  --color-saffron-700: #a86506;
+  --color-canvas: #fbf6f0;
+  --color-line: #efe3d6;
+  --color-line-strong: #e2d0bf;
+  --color-muted: #7d6b60;
+  --color-body: #2a1a12;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+[data-portal="staff"] {
+  --color-ink-950: #04141a;
+  --color-ink-900: #082029;
+  --color-ink-800: #0d2f3b;
+  --color-ink-700: #134152;
+  --color-ink-600: #1d566b;
+  --color-ink-400: #7fa6b3;
+  --color-ink-300: #a9c7d0;
+  --color-brand-50: #ecfeff;
+  --color-brand-100: #cffafe;
+  --color-brand-200: #a5f3fc;
+  --color-brand-300: #67e8f9;
+  --color-brand-400: #22d3ee;
+  --color-brand-500: #06b6d4;
+  --color-brand-600: #0891b2;
+  --color-brand-700: #0e7490;
+  --color-brand-800: #155e75;
+  --color-brand-900: #164e63;
+  --color-saffron-50: #fff4f1;
+  --color-saffron-100: #ffe4dc;
+  --color-saffron-300: #ffb4a1;
+  --color-saffron-400: #ff8f74;
+  --color-saffron-500: #f86b4f;
+  --color-saffron-600: #e14e33;
+  --color-saffron-700: #bb3b25;
+  --color-canvas: #f2f7f8;
+  --color-line: #dde9ec;
+  --color-line-strong: #c9dade;
+  --color-muted: #5f7479;
+  --color-body: #10262d;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+[data-portal="student"] {
+  --color-ink-950: #0f0718;
+  --color-ink-900: #190b2b;
+  --color-ink-800: #26113f;
+  --color-ink-700: #351856;
+  --color-ink-600: #4a2474;
+  --color-ink-400: #a38bc4;
+  --color-ink-300: #c7b6de;
+  --color-brand-50: #f5f0ff;
+  --color-brand-100: #ebe1ff;
+  --color-brand-200: #d8c5ff;
+  --color-brand-300: #bc9bff;
+  --color-brand-400: #9f6dfb;
+  --color-brand-500: #8647f2;
+  --color-brand-600: #7230de;
+  --color-brand-700: #5f25ba;
+  --color-brand-800: #4f2198;
+  --color-brand-900: #421d7c;
+  --color-saffron-50: #f7fee7;
+  --color-saffron-100: #ecfccb;
+  --color-saffron-300: #bef264;
+  --color-saffron-400: #a3e635;
+  --color-saffron-500: #84cc16;
+  --color-saffron-600: #65a30d;
+  --color-saffron-700: #4d7c0f;
+  --color-canvas: #f7f4fc;
+  --color-line: #e9e2f4;
+  --color-line-strong: #d9cfea;
+  --color-muted: #6e6680;
+  --color-body: #1d1428;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+[data-portal="parent"] {
+  --color-ink-950: #06121f;
+  --color-ink-900: #0b1d33;
+  --color-ink-800: #122a47;
+  --color-ink-700: #1b3a5e;
+  --color-ink-600: #2a4f7a;
+  --color-ink-400: #8aa3c0;
+  --color-ink-300: #b4c6da;
+  --color-brand-50: #eef7ff;
+  --color-brand-100: #d9edff;
+  --color-brand-200: #bcdfff;
+  --color-brand-300: #8ecbff;
+  --color-brand-400: #59adfb;
+  --color-brand-500: #3390f0;
+  --color-brand-600: #1f74d6;
+  --color-brand-700: #1b5dad;
+  --color-brand-800: #1c4f8c;
+  --color-brand-900: #1c4372;
+  --color-saffron-50: #fff1f2;
+  --color-saffron-100: #ffe4e6;
+  --color-saffron-300: #fda4af;
+  --color-saffron-400: #fb7185;
+  --color-saffron-500: #f43f5e;
+  --color-saffron-600: #e11d48;
+  --color-saffron-700: #be123c;
+  --color-canvas: #f4f8fc;
+  --color-line: #e1eaf3;
+  --color-line-strong: #cfdbe8;
+  --color-muted: #62758a;
+  --color-body: #0f2236;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+[data-portal="asset"] {
+  --color-ink-950: #0b1220;
+  --color-ink-900: #111a2e;
+  --color-ink-800: #1a253d;
+  --color-ink-700: #253252;
+  --color-ink-600: #34436a;
+  --color-ink-400: #8392b3;
+  --color-ink-300: #aeb9d1;
+  --color-brand-50: #fdf6ef;
+  --color-brand-100: #f9e7d4;
+  --color-brand-200: #f1caa5;
+  --color-brand-300: #e6a670;
+  --color-brand-400: #d98545;
+  --color-brand-500: #c96b2c;
+  --color-brand-600: #ad5524;
+  --color-brand-700: #8c4220;
+  --color-brand-800: #71361f;
+  --color-brand-900: #5d2e1c;
+  --color-saffron-50: #f0f9ff;
+  --color-saffron-100: #e0f2fe;
+  --color-saffron-300: #7dd3fc;
+  --color-saffron-400: #38bdf8;
+  --color-saffron-500: #0ea5e9;
+  --color-saffron-600: #0284c7;
+  --color-saffron-700: #0369a1;
+  --color-canvas: #f6f5f3;
+  --color-line: #e7e3dd;
+  --color-line-strong: #d8d2c9;
+  --color-muted: #6f6a63;
+  --color-body: #1c1a17;
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+}
+body:has([data-portal="asset"]) { background: #f6f5f3; }
+body:has([data-portal="warden"]) { background: #f4f4fb; }
+body:has([data-portal="canteen"]) { background: #fbf6f0; }
+body:has([data-portal="staff"]) { background: #f2f7f8; }
+body:has([data-portal="student"]) { background: #f7f4fc; }
+body:has([data-portal="parent"]) { background: #f4f8fc; }
+}
+
+/* Hidden when the student app runs from the home screen */
+@media (display-mode: standalone) {
+  .pwa-hide { display: none !important; }
+}
+
+/* ---------- Form validation: one look for server and browser errors in every portal ---------- */
+@keyframes error-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+.field-error { animation: error-in 0.22s ease-out both; }
+.form-alert { animation: error-in 0.25s ease-out both; }
+[data-native-error][hidden] { display: none !important; }
+/* A browser message replaces an older server message or hint for the same field */
+[data-native-invalid="true"] .field-error-server,
+[data-native-invalid="true"] .field-hint { display: none; }
+
+/* Invalid controls: red border, soft red fill, a short shake when the error appears */
+[data-invalid="true"] :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea),
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-rose-400);
+  background-color: color-mix(in srgb, var(--color-rose-50) 60%, white);
+  animation: field-shake 0.32s ease-in-out;
+}
+[data-invalid="true"] :is(input, select, textarea):focus,
+:is(input, select, textarea)[aria-invalid="true"]:focus {
+  border-color: var(--color-rose-500);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-rose-500) 16%, transparent);
+}
+:is(input[type="checkbox"], input[type="radio"])[aria-invalid="true"] {
+  outline: 2px solid var(--color-rose-400);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-error, .form-alert, .native-error-bubble { animation: none; }
+  [data-invalid="true"] :is(input, select, textarea), :is(input, select, textarea)[aria-invalid="true"] { animation: none; }
+}
+
+/* Small red bubble under fields that have no message line of their own */
+.native-error-bubble {
+  position: fixed;
+  z-index: 70;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 7px 12px 7px 31px;
+  border-radius: 12px;
+  background: var(--color-rose-600) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' y1='8' x2='12' y2='12'/%3E%3Cline x1='12' y1='16' x2='12.01' y2='16'/%3E%3C/svg%3E") no-repeat 11px 50%;
+  color: white;
+  font: 600 12.5px/1.35 var(--font-jakarta), system-ui, sans-serif;
+  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  animation: error-in 0.2s ease-out both;
+}
+.native-error-bubble::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--color-rose-600);
+  transform: rotate(45deg);
+}
+
+/* Student app: soft aurora glow at the top of each screen */
+@utility aurora {
+  background:
+    radial-gradient(60% 55% at 12% 0%, color-mix(in srgb, var(--color-brand-400) 32%, transparent), transparent 72%),
+    radial-gradient(45% 45% at 92% 6%, color-mix(in srgb, var(--color-saffron-300) 34%, transparent), transparent 72%),
+    radial-gradient(55% 60% at 55% -10%, color-mix(in srgb, var(--color-brand-200) 55%, transparent), transparent 75%);
+  mask-image: linear-gradient(to bottom, black 35%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-screen-in, .animate-pop-in { animation: none; }
+}
+
+/* ---------- Colourful look for the staff and parent portals (each follows its own portal palette) ---------- */
+/* Multicolour banner used at the top of home pages */
+@utility hero-mesh {
+  background-color: var(--color-brand-800);
+  background-image:
+    radial-gradient(70% 160% at 100% 0%, color-mix(in srgb, var(--color-brand-400) 95%, transparent), transparent 62%),
+    radial-gradient(60% 150% at 0% 100%, color-mix(in srgb, var(--color-saffron-400) 75%, transparent), transparent 62%),
+    radial-gradient(50% 120% at 70% 130%, color-mix(in srgb, #ec4899 60%, transparent), transparent 66%),
+    radial-gradient(45% 110% at 22% -30%, color-mix(in srgb, #38bdf8 50%, transparent), transparent 66%),
+    linear-gradient(115deg, var(--color-brand-500) 0%, var(--color-brand-700) 42%, var(--color-brand-900) 75%, var(--color-ink-900) 100%);
+}
+/* Soft colour glow behind the top of every page */
+@utility portal-glow {
+  background:
+    radial-gradient(38% 70% at 8% 0%, color-mix(in srgb, var(--color-brand-300) 26%, transparent), transparent 72%),
+    radial-gradient(34% 60% at 92% 0%, color-mix(in srgb, var(--color-saffron-300) 26%, transparent), transparent 72%),
+    radial-gradient(28% 50% at 55% 0%, color-mix(in srgb, #f472b6 14%, transparent), transparent 72%);
+}
+/* Deep gradient sidebar */
+@utility sidebar-mesh {
+  background-color: var(--color-ink-950);
+  background-image:
+    radial-gradient(90% 38% at 0% 0%, color-mix(in srgb, var(--color-brand-600) 55%, transparent), transparent 72%),
+    radial-gradient(80% 30% at 100% 100%, color-mix(in srgb, var(--color-saffron-500) 22%, transparent), transparent 72%),
+    radial-gradient(60% 25% at 100% 45%, color-mix(in srgb, #ec4899 12%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--color-ink-900), var(--color-ink-950));
+}
+/* Thin multicolour strip */
+@utility rainbow-line {
+  background: linear-gradient(90deg, var(--color-brand-500), #38bdf8, var(--color-saffron-400), #f472b6, var(--color-brand-500));
+}
+/* Faint grid texture for banners */
+@utility mesh-grid {
+  background-image: linear-gradient(color-mix(in srgb, white 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, white 7%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 80% 0%, black, transparent 70%);
+}

@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireRole } from "@/lib/auth";
+import { query, queryOne } from "@/lib/db";
+import { addDays, getMeals, localDate, mealEnded } from "@/lib/meals";
+import { menuFor } from "@/lib/waste";
+import { cn, formatDate } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/misc";
+import { buttonClass } from "@/components/ui/button";
+import { ProductionForm } from "./production-form";
+import { masterOptions } from "@/lib/masters";
+
+export const metadata: Metadata = { title: "Food prepared & waste" };
+
+export default async function WasteEntryPage({ searchParams }: { searchParams: Promise<{ date?: string; meal?: string }> }) {
+  await requireRole("canteen", "admin");
+  const sp = await searchParams;
+  const today = localDate();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") && sp.date! <= today ? sp.date! : today;
+  const meals = await getMeals();
+  const meal = meals.find((m) => m.code === sp.meal) ?? [...meals].reverse().find((m) => mealEnded(m, date)) ?? meals[0];
+
+  const [existing, plate, served, menu, done] = await Promise.all([
+    query<{ dish: string; prepared_kg: number; used_kg: number; waste_reason: string | null }>("SELECT dish, prepared_kg, used_kg, waste_reason FROM food_production WHERE prod_date = ? AND meal_code = ? ORDER BY id", [date, meal.code]),
+    queryOne<{ kg: number }>("SELECT kg FROM plate_waste WHERE waste_date = ? AND meal_code = ?", [date, meal.code]),
+    queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM meal_servings WHERE meal_date = ? AND meal_code = ?", [date, meal.code]),
+    menuFor(date),
+    query<{ meal_code: string }>("SELECT DISTINCT meal_code FROM food_production WHERE prod_date = ?", [date]),
+  ]);
+  const initial = existing.length
+    ? existing.map((r) => ({ dish: r.dish, prepared: r.prepared_kg, used: r.used_kg, reason: r.waste_reason }))
+    : (menu[meal.code] ?? "").split(",").map((d) => d.trim()).filter(Boolean).map((dish) => ({ dish, prepared: null, used: null, reason: null }));
+  const doneSet = new Set(done.map((d) => d.meal_code));
+  const reasons = await masterOptions("waste_reason");
+  // Keep reasons already used in these rows even if since switched off
+  for (const r of existing) if (r.waste_reason && !reasons.some((o) => o.value === r.waste_reason)) reasons.push({ value: r.waste_reason, label: r.waste_reason });
+  const link = (o: { date?: string; meal?: string }) => `/canteen/waste/entry?${new URLSearchParams({ date: o.date ?? date, meal: o.meal ?? meal.code })}`;
+
+  return (
+    <>
+      <PageHeader
+        title="Food prepared & waste"
+        description="For each dish, enter how much was cooked and how much was eaten. The difference is the waste."
+        crumbs={[{ label: "Food waste", href: "/canteen/waste" }, { label: "Enter" }]}
+      />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="flex items-center rounded-xl border border-line-strong bg-white">
+          <Link href={link({ date: addDays(date, -1) })} className="grid size-10 place-items-center text-muted hover:text-body" aria-label="Previous day">
+            ‹
+          </Link>
+          <span className="min-w-36 px-2 text-center text-sm font-semibold">{date === today ? "Today" : formatDate(date, { weekday: "short", day: "numeric", month: "short" })}</span>
+          <Link href={link({ date: addDays(date, 1) })} className={cn("grid size-10 place-items-center text-muted hover:text-body", date >= today && "pointer-events-none opacity-30")} aria-label="Next day">
+            ›
+          </Link>
+        </div>
+        <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line">
+          {meals.map((m) => (
+            <Link key={m.code} href={link({ meal: m.code })} className={cn(buttonClass(m.code === meal.code ? "dark" : "ghost", "sm"), "gap-1.5")}>
+              {doneSet.has(m.code) && <span className="size-1.5 rounded-full bg-brand-400" />}
+              {m.name}
+            </Link>
+          ))}
+        </div>
+      </div>
+      <ProductionForm key={`${date}-${meal.code}`} date={date} meal={meal.code} initial={initial} plate={plate?.kg ?? null} served={served?.n ?? 0} reasons={reasons} />
+    </>
+  );
+}

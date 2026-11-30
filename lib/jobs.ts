@@ -1,0 +1,146 @@
+// Background checks that run every minute inside the Next.js server (see instrumentation.ts).
+import { execute, query } from "./db";
+import { formatTime, getMeals, hhmm, localDate } from "./meals";
+import { notify, processQueue } from "./notify";
+import { getSettings } from "./settings";
+import { fmtDT } from "./leave";
+import { runBackup } from "./backup";
+import { audit } from "./audit";
+import { autoCloseComplaints } from "./complaints";
+
+async function once(key: string) {
+  const r = await execute("INSERT IGNORE INTO job_runs (job_key) VALUES (?)", [key]);
+  return r.affectedRows === 1;
+}
+
+/** After each meal's serving window ends, tell parents about booked-but-missed meals. */
+export async function missedMealCheck(now = new Date()) {
+  const settings = await getSettings();
+  const mode = settings.notify_missed_meal || "instant";
+  const date = localDate(now);
+  const t = hhmm(now);
+  const meals = await getMeals();
+  const ended = meals.filter((m) => t >= m.end_time);
+
+  if (mode === "instant") {
+    for (const m of ended) {
+      if (!(await once(`missed:${date}:${m.code}`))) continue;
+      const missed = await query<{ id: number; full_name: string }>(
+        `SELECT s.id, s.full_name FROM meal_availability ma JOIN students s ON s.id = ma.student_id
+          LEFT JOIN meal_servings ms ON ms.student_id = ma.student_id AND ms.meal_date = ma.meal_date AND ms.meal_code = ma.meal_code
+          WHERE ma.meal_date = ? AND ma.meal_code = ? AND ma.available = 1 AND ms.id IS NULL AND s.status = 'active' AND s.out_since IS NULL`,
+        [date, m.code]
+      );
+      for (const s of missed) {
+        await notify({
+          event: "missed_meal",
+          studentId: s.id,
+          toParent: true,
+          toStudent: true,
+          subject: `${s.full_name} missed ${m.name.toLowerCase()} today`,
+          text: `${s.full_name} was booked for ${m.name.toLowerCase()} today (${formatTime(m.start_time)} – ${formatTime(m.end_time)}) but did not take it.`,
+          links: { parent: "/parent", student: "/student/meals" },
+          dedupe: `missed:${s.id}:${date}:${m.code}`,
+        });
+      }
+    }
+  } else if (mode === "digest" && ended.length === meals.length) {
+    if (!(await once(`missed-digest:${date}`))) return;
+    const rows = await query<{ id: number; full_name: string; meals: string }>(
+      `SELECT s.id, s.full_name, GROUP_CONCAT(mt.name ORDER BY mt.sort_order SEPARATOR ', ') AS meals
+         FROM meal_availability ma JOIN students s ON s.id = ma.student_id JOIN meal_types mt ON mt.code = ma.meal_code
+         LEFT JOIN meal_servings ms ON ms.student_id = ma.student_id AND ms.meal_date = ma.meal_date AND ms.meal_code = ma.meal_code
+        WHERE ma.meal_date = ? AND ma.available = 1 AND ms.id IS NULL AND s.status = 'active' AND s.out_since IS NULL
+        GROUP BY s.id`,
+      [date]
+    );
+    for (const s of rows) {
+      await notify({
+        event: "missed_meal",
+        studentId: s.id,
+        toParent: true,
+        toStudent: true,
+        subject: `${s.full_name} missed meals today`,
+        text: `Today ${s.full_name} was booked for, but did not take: ${s.meals}.`,
+        links: { parent: "/parent", student: "/student/meals" },
+        dedupe: `missed-digest:${s.id}:${date}`,
+      });
+    }
+  }
+}
+
+/** Students out on leave past their return time + grace period. */
+export async function overdueCheck() {
+  const settings = await getSettings();
+  if (settings.notify_overdue === "0") return;
+  const grace = Number(settings.leave_grace_minutes) || 60;
+  const rows = await query<{ student_id: number; full_name: string; leave_id: number; to_at: string }>(
+    `SELECT s.id AS student_id, s.full_name, l.id AS leave_id, l.to_at
+       FROM students s
+       JOIN movements m ON m.id = (SELECT id FROM movements WHERE student_id = s.id AND direction = 'out' ORDER BY moved_at DESC, id DESC LIMIT 1)
+       JOIN leave_requests l ON l.id = m.leave_id
+      WHERE s.out_since IS NOT NULL AND l.to_at + INTERVAL ? MINUTE < NOW()`,
+    [grace]
+  );
+  for (const r of rows) {
+    await notify({
+      event: "overdue",
+      studentId: r.student_id,
+      toParent: true,
+      toAdmins: true,
+      toWardens: true,
+      toStaff: true,
+      subject: `${r.full_name} has not returned yet`,
+      text: `${r.full_name} was due back at the hostel by ${fmtDT(r.to_at)} but has not checked in. Please contact the hostel office.`,
+      links: { parent: "/parent", staff: "/admin/leave?tab=out" },
+      dedupe: `overdue:${r.leave_id}:${r.to_at}`,
+    });
+  }
+}
+
+/** Nightly backup after 2 AM, once per day. */
+export async function nightlyBackup(now = new Date()) {
+  if (process.env.BACKUP_DISABLED === "1" || now.getHours() < 2) return;
+  if (!(await once(`backup:${localDate(now)}`))) return;
+  try {
+    const name = await runBackup("auto");
+    await audit(null, "create", "backup", name, { auto: true });
+  } catch (e) {
+    console.error("[backup]", e);
+    await audit(null, "failed", "backup", null, { error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+  }
+}
+
+/** Closes complaints the student never confirmed, once an hour. */
+async function complaintAutoClose(now = new Date()) {
+  if (!(await once(`complaint-close:${localDate(now)}:${now.getHours()}`))) return;
+  await autoCloseComplaints();
+}
+
+export async function runJobs() {
+  await processQueue();
+  await complaintAutoClose().catch((e) => console.error("[complaints]", e));
+  await missedMealCheck();
+  await overdueCheck();
+  await nightlyBackup();
+}
+
+const g = globalThis as unknown as { __hmsJobs?: NodeJS.Timeout; __hmsJobBusy?: boolean };
+
+export function startJobs() {
+  if (g.__hmsJobs || process.env.HMS_DISABLE_JOBS === "1") return;
+  const tick = async () => {
+    if (g.__hmsJobBusy) return;
+    g.__hmsJobBusy = true;
+    try {
+      await runJobs();
+    } catch (e) {
+      console.error("[jobs]", e);
+    } finally {
+      g.__hmsJobBusy = false;
+    }
+  };
+  g.__hmsJobs = setInterval(tick, 60_000);
+  setTimeout(tick, 5_000);
+  console.log("[jobs] background checks started (every 60 s)");
+}
