@@ -7,7 +7,7 @@ import { LoginForm } from "@/app/login/login-form";
 import { StudentLogin } from "@/components/student-login";
 
 /** Themed sign-in screen for one portal. Colours come from the portal's [data-portal] theme. */
-export function LoginScreen({ role, college, next }: { role: Role; college: string; next?: string }) {
+export function LoginScreen({ role, college, next, captchaKey }: { role: Role; college: string; next?: string; captchaKey?: string | null }) {
   // Students get the phone-app style screen of the installable student app
   if (role === "student") return <StudentLogin college={college} next={next} />;
   const p = PORTALS[role];
@@ -77,7 +77,7 @@ export function LoginScreen({ role, college, next }: { role: Role; college: stri
                     </div>
                   </div>
                   <div className="my-6 h-px bg-line" />
-                  <LoginForm next={next} portal={role} hint={p.identifierHint} />
+                  <LoginForm next={next} portal={role} hint={p.identifierHint} captchaKey={captchaKey} />
                   <p className="mt-6 text-center text-xs text-muted">Forgot your password? Please contact the hostel office.</p>
                 </div>
               </div>

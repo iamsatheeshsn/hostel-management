@@ -35,7 +35,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 
 | Area | Features |
 |---|---|
-| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; **you stay signed in until you press Sign out** (the session is renewed while the app is used; a deactivated account is signed out at its next page), lockout after 5 failed attempts, change password |
+| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; **you stay signed in until you press Sign out** (the session is renewed while the app is used; a deactivated account is signed out at its next page), lockout after 5 failed attempts, a Google reCAPTCHA "I'm not a robot" check on every sign-in page except the student app (on when `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set), change password |
 | Admin dashboard | Residents, occupied / vacant beds, unavailable rooms, occupancy per block, students waiting for a room, recent room activity |
 | Hostel setup | Blocks (boys / girls / mixed) with floors, warden assignment, bulk room creation, add floors |
 | Rooms & allocation | Colour-coded room board per block and floor, room page with beds, allocate a waiting student to a free bed, release a bed, change capacity (1–3), type and status |
@@ -422,7 +422,7 @@ Set `DATA_SNAPSHOT=1` and the app runs on **`db/snapshot/`**, a SQLite copy of t
 - **Try it locally:** `npm run dev:snapshot` (http://localhost:3002, no MySQL needed).
 - `lib/snapshot-db.ts` translates the app's MySQL statements to SQLite (`IF`, `NOW()`, `INTERVAL`, `GROUP_CONCAT … SEPARATOR`, `ON DUPLICATE KEY UPDATE`, `FIELD`, `DATE_FORMAT` and so on) and returns mysql2-shaped results, so the rest of the app is unchanged.
 
-**Environment variables to set in Vercel** (Project → Settings → Environment Variables): `AUTH_SECRET`, `QR_MASTER_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, optionally `DEMO_DATA=1` with `SEED_DEMO_PASSWORD`, `APP_URL` (the site address), and SMTP settings for email. The database and Blob variables are added by their integrations.
+**Environment variables to set in Vercel** (Project → Settings → Environment Variables): `AUTH_SECRET`, `QR_MASTER_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, optionally `DEMO_DATA=1` with `SEED_DEMO_PASSWORD`, `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` for the sign-in captcha (keys from google.com/recaptcha/admin, type Challenge v2 checkbox, with the site's domain added), `APP_URL` (the site address), and SMTP settings for email. The database and Blob variables are added by their integrations.
 
 ---
 

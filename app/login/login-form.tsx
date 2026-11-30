@@ -5,8 +5,9 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Field, FormAlert, Input } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { loginAction } from "./actions";
+import { Recaptcha } from "@/components/recaptcha";
 
-export function LoginForm({ next, portal, hint }: { next?: string; portal: string; hint: string }) {
+export function LoginForm({ next, portal, hint, captchaKey }: { next?: string; portal: string; hint: string; captchaKey?: string | null }) {
   const [state, action] = useActionState(loginAction, null);
   const [show, setShow] = useState(false);
   // Kept in state so a failed sign-in doesn't empty the field
@@ -32,6 +33,7 @@ export function LoginForm({ next, portal, hint }: { next?: string; portal: strin
           </button>
         </div>
       </Field>
+      {captchaKey && <Recaptcha siteKey={captchaKey} resetKey={state} />}
       <SubmitButton size="lg" className="h-12 w-full bg-gradient-to-r from-brand-600 to-brand-700 shadow-lg shadow-brand-600/25" pendingText="Signing in…">
         Sign in <ArrowRight className="size-4" />
       </SubmitButton>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { captchaSiteKey } from "@/lib/captcha";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { HOME, ROLES, type Role } from "@/lib/session";
@@ -39,5 +40,6 @@ export default async function PortalLogin({
   const session = await getSession();
   if (session) redirect(HOME[session.role]);
   const [{ next }, settings] = await Promise.all([searchParams, getSettings()]);
-  return <LoginScreen role={role} college={settings.college_name || "College Hostel"} next={next} />;
+  // The "I'm not a robot" check is on every portal's sign-in except the student app
+  return <LoginScreen role={role} college={settings.college_name || "College Hostel"} next={next} captchaKey={role === "student" ? null : captchaSiteKey()} />;
 }
