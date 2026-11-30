@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { initials } from "@/lib/utils";
 import { userPhotoV } from "@/lib/user-photo";
+import { scheduleJobs } from "@/lib/after-request";
 import { userPhotoUrl } from "@/components/student-photo";
 import { StudentBackdrop, StudentTabBar, StudentTopBar } from "./student-nav";
 
@@ -22,6 +23,7 @@ export const viewport: Viewport = { themeColor: "#f7f4fc", width: "device-width"
  */
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRole("student");
+  scheduleJobs();
   const [settings, unread, photoV] = await Promise.all([getSettings(), unreadCount(session.uid), userPhotoV(session.uid)]);
   return (
     <div data-portal="student" className="min-h-dvh bg-ink-950">

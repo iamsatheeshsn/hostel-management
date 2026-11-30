@@ -5,21 +5,15 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import mysql from "mysql2/promise";
 import bcrypt from "bcryptjs";
+import { connect, storeFile, removeFile } from "./config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.join(__dirname, "..", ".env.local");
 config({ path: envPath });
 
 const demo = process.argv.includes("--demo");
-const conn = await mysql.createConnection({
-  host: process.env.DATABASE_HOST || "localhost",
-  port: Number(process.env.DATABASE_PORT || 3306),
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "hostel_management",
-});
+const conn = await connect();
 
 const hash = (pw) => bcrypt.hash(pw, 10);
 const salt = () => crypto.randomBytes(16).toString("hex");
@@ -52,6 +46,7 @@ if (blockCount > 0) {
 }
 
 let demoPassword = process.env.SEED_DEMO_PASSWORD;
+if (!demoPassword && process.env.VERCEL) throw new Error("Set SEED_DEMO_PASSWORD in the Vercel project's environment variables to create the demo accounts.");
 if (!demoPassword) {
   demoPassword = crypto.randomBytes(9).toString("base64url");
   const env = await readFile(envPath, "utf8");

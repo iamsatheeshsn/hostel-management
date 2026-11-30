@@ -4,23 +4,15 @@
 import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import mysql from "mysql2/promise";
+import { connect, storeFile, removeFile } from "./config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 config({ path: path.join(root, ".env.local") });
-const UPLOADS = path.resolve(root, process.env.UPLOAD_DIR || "./storage/uploads");
 
-const conn = await mysql.createConnection({
-  host: process.env.DATABASE_HOST || "localhost",
-  port: Number(process.env.DATABASE_PORT || 3306),
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "hostel_management",
-});
+const conn = await connect();
 const [[admin]] = await conn.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1");
 const byUser = admin?.id ?? null;
 
@@ -165,12 +157,8 @@ function png([r1, g1, b1], [r2, g2, b2], shape) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 async function savePhoto(colors, shape) {
-  const now = new Date();
-  const rel = path.posix.join("complaints", String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"), `${crypto.randomUUID()}.png`);
-  const abs = path.join(UPLOADS, rel);
-  await mkdir(path.dirname(abs), { recursive: true });
   const data = png(...colors, shape);
-  await writeFile(abs, data);
+  const rel = await storeFile("complaints", data, "png", "image/png");
   return { rel, size: data.length };
 }
 

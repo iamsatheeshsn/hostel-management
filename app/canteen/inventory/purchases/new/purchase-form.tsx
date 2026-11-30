@@ -1,5 +1,6 @@
 "use client";
 
+import { shrinkAll } from "@/lib/shrink-image";
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, FileText, Plus, Receipt, Trash2, X } from "lucide-react";
@@ -167,7 +168,7 @@ export function PurchaseForm({ items, suppliers }: { items: Item[]; suppliers: {
           multiple
           accept="image/jpeg,image/png,image/webp,application/pdf"
           className="hidden"
-          onChange={(ev) => syncInput([...files, ...Array.from(ev.target.files ?? [])].slice(0, 4))}
+          onChange={async (ev) => syncInput([...files, ...(await shrinkAll(Array.from(ev.target.files ?? [])))].slice(0, 4))}
         />
         {!noBill && (
           <div className="mt-4 flex flex-wrap gap-3">

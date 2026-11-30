@@ -1,7 +1,5 @@
 "use server";
 
-import { unlink } from "node:fs/promises";
-import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
@@ -9,7 +7,7 @@ import { execute, isDuplicate, query, queryOne, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { ADJUST_TYPES } from "@/lib/inventory";
 import { isValidMaster } from "@/lib/masters";
-import { saveUpload, UploadError } from "@/lib/uploads";
+import { deleteUpload, saveUpload, UploadError } from "@/lib/uploads";
 import { str, today, type FormState } from "@/lib/utils";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -153,8 +151,7 @@ export async function deletePurchaseAction(form: FormData) {
   const bills = await query<{ file_path: string }>("SELECT file_path FROM purchase_bills WHERE purchase_id = ?", [id]);
   // Stock rows and bill rows cascade with the purchase
   await execute("DELETE FROM purchases WHERE id = ?", [id]);
-  const root = path.resolve(process.cwd(), process.env.UPLOAD_DIR || "./storage/uploads");
-  await Promise.all(bills.map((b) => unlink(path.join(root, b.file_path)).catch(() => {})));
+  await Promise.all(bills.map((b) => deleteUpload(b.file_path)));
   await audit(session.uid, "delete", "purchase", id);
   revalidatePath("/canteen/inventory", "layout");
   redirect("/canteen/inventory/purchases");

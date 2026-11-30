@@ -14,10 +14,12 @@
     "db:seed-inventory": "node db/seed-inventory.mjs",
     "db:seed-leave": "node db/seed-leave.mjs",
     "db:seed-assets": "node db/seed-assets.mjs",
-    "db:seed-photos": "node db/seed-photos.mjs"
+    "db:seed-photos": "node db/seed-photos.mjs",
+    "vercel-build": "node db/vercel-build.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",

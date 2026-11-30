@@ -1,5 +1,6 @@
 "use client";
 
+import { shrinkAll } from "@/lib/shrink-image";
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,9 +52,9 @@ export function PhotoPicker({
     return () => form.removeEventListener("reset", onReset);
   }, []);
 
-  function add(list: FileList | null) {
+  async function add(list: FileList | null) {
     if (!list) return;
-    const picked = [...list].filter((f) => f.type.startsWith("image/"));
+    const picked = await shrinkAll([...list].filter((f) => f.type.startsWith("image/")));
     setFiles((cur) => [...cur, ...picked].slice(0, max));
   }
 

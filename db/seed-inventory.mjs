@@ -1,25 +1,16 @@
 // Demo inventory & waste data: items, suppliers, weekly menu, 3 weeks of purchases (some with a sample PDF bill),
 // daily issues to the kitchen, and 2 weeks of production / waste entries. Skips if items already exist.
-import { mkdir, writeFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import mysql from "mysql2/promise";
+import { connect, storeFile, removeFile } from "./config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
 config({ path: path.join(ROOT, ".env.local") });
-const UPLOADS = path.resolve(ROOT, process.env.UPLOAD_DIR || "./storage/uploads");
 
-const conn = await mysql.createConnection({
-  host: process.env.DATABASE_HOST || "localhost",
-  port: Number(process.env.DATABASE_PORT || 3306),
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "hostel_management",
-  dateStrings: true,
-});
+const conn = await connect({ dateStrings: true });
 
 const [[{ n }]] = await conn.query("SELECT COUNT(*) AS n FROM inventory_items");
 if (n > 0) {
@@ -168,10 +159,8 @@ for (let off = -20; off <= 0; off++) {
       await txn(l.name, date, "purchase", l.q, { purchase: p.insertId });
     }
     if (!noBill) {
-      const rel = path.posix.join("bills", date.slice(0, 4), date.slice(5, 7), `${crypto.randomUUID()}.pdf`);
-      await mkdir(path.dirname(path.join(UPLOADS, rel)), { recursive: true });
       const buf = pdfBill(SUPPLIERS[sup - 1][0], lines.map((l) => `${l.name}  ${l.q} x Rs ${l.rate} = Rs ${round(l.q * l.rate, 2)}`), total);
-      await writeFile(path.join(UPLOADS, rel), buf);
+      const rel = await storeFile("bills", buf, "pdf", "application/pdf");
       await conn.query("INSERT INTO purchase_bills (purchase_id, file_path, original_name, mime, size_bytes, uploaded_by) VALUES (?, ?, ?, 'application/pdf', ?, ?)", [p.insertId, rel, `bill-${p.insertId}.pdf`, buf.length, by]);
     }
     purchaseCount++;

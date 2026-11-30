@@ -1,5 +1,6 @@
 "use client";
 
+import { shrinkImage } from "@/lib/shrink-image";
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImageUp, RotateCcw, Trash2 } from "lucide-react";
 import { ErrorText } from "@/components/ui/form";
@@ -36,7 +37,14 @@ export function PhotoPicker({
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
-  const pick = (f: File | undefined) => {
+  const pick = async (picked: File | undefined) => {
+    // Shrink big phone photos before upload, and put the smaller file back in the input
+    const f = picked ? await shrinkImage(picked) : undefined;
+    if (f && f !== picked && input.current) {
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      input.current.files = dt.files;
+    }
     if (preview) URL.revokeObjectURL(preview);
     setPreview(f ? URL.createObjectURL(f) : null);
     if (f) setRemove(false);

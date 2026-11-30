@@ -100,7 +100,8 @@ export async function overdueCheck() {
 
 /** Nightly backup after 2 AM, once per day. */
 export async function nightlyBackup(now = new Date()) {
-  if (process.env.BACKUP_DISABLED === "1" || now.getHours() < 2) return;
+  // No mysqldump or lasting disk on Vercel: use the database provider's backups there
+  if (process.env.BACKUP_DISABLED === "1" || process.env.VERCEL || now.getHours() < 2) return;
   if (!(await once(`backup:${localDate(now)}`))) return;
   try {
     const name = await runBackup("auto");
@@ -127,8 +128,20 @@ export async function runJobs() {
 
 const g = globalThis as unknown as { __hmsJobs?: NodeJS.Timeout; __hmsJobBusy?: boolean };
 
+/**
+ * On serverless hosting (Vercel) there is no always-running server, so the checks run after
+ * page requests instead: at most once a minute across all servers (the job_runs table decides).
+ */
+export async function tickJobs(now = new Date()) {
+  const minute = `${localDate(now)} ${hhmm(now)}`;
+  if (!(await once(`tick:${minute}`))) return;
+  // Keep job_runs small: the per-minute markers are only needed for today
+  if (now.getMinutes() === 0) await execute("DELETE FROM job_runs WHERE job_key LIKE 'tick:%' AND job_key < ?", [`tick:${localDate(now)}`]);
+  await runJobs();
+}
+
 export function startJobs() {
-  if (g.__hmsJobs || process.env.HMS_DISABLE_JOBS === "1") return;
+  if (g.__hmsJobs || process.env.HMS_DISABLE_JOBS === "1" || process.env.VERCEL) return;
   const tick = async () => {
     if (g.__hmsJobBusy) return;
     g.__hmsJobBusy = true;

@@ -4,40 +4,21 @@
 //   staff/<email>.jpg       → photo of the staff account with that email
 // Accounts that already have a photo are skipped unless you pass --force.
 import path from "node:path";
-import crypto from "node:crypto";
-import { mkdir, readdir, readFile, writeFile, unlink } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import mysql from "mysql2/promise";
+import { connect, storeFile, removeFile } from "./config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 config({ path: path.join(root, ".env.local") });
-const UPLOADS = path.resolve(root, process.env.UPLOAD_DIR || "./storage/uploads");
 const SRC = path.join(__dirname, "demo-photos");
 const force = process.argv.includes("--force");
 
-const conn = await mysql.createConnection({
-  host: process.env.DATABASE_HOST || "localhost",
-  port: Number(process.env.DATABASE_PORT || 3306),
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "hostel_management",
-});
+const conn = await connect();
 
-async function store(folder, file) {
-  const now = new Date();
-  const rel = path.posix.join(folder, String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"), `${crypto.randomUUID()}.jpg`);
-  const abs = path.join(UPLOADS, rel);
-  await mkdir(path.dirname(abs), { recursive: true });
-  await writeFile(abs, await readFile(file));
-  return rel;
-}
-async function removeOld(rel) {
-  if (!rel) return;
-  const abs = path.resolve(UPLOADS, rel);
-  if (abs.startsWith(UPLOADS + path.sep)) await unlink(abs).catch(() => {});
-}
+const store = async (folder, file) => storeFile(folder, await readFile(file), "jpg", "image/jpeg");
+const removeOld = (stored) => removeFile(stored);
 const list = async (dir) => (await readdir(path.join(SRC, dir)).catch(() => [])).filter((f) => f.toLowerCase().endsWith(".jpg"));
 
 const done = { students: 0, parents: 0, staff: 0, skipped: 0, missing: [] };

@@ -399,6 +399,23 @@ UPLOAD_DIR=./storage/uploads
 
 ---
 
+## Hosting on Vercel
+
+The app runs on Vercel with a few differences from a normal server, all handled in the code:
+
+| Topic | On Vercel |
+|---|---|
+| Database | A MySQL-compatible database reachable from the internet, e.g. **TiDB Cloud** from the Vercel Marketplace (its `TIDB_*` variables are read automatically, with TLS), or `DATABASE_URL` |
+| Uploads | Connect a **Vercel Blob** store to the project; its `BLOB_READ_WRITE_TOKEN` switches uploads from `storage/uploads` to Blob. Photos are shrunk in the browser first (Vercel limits a request to 4.5 MB) |
+| Time zone | Servers run on UTC; the app and every database session use `APP_TIMEZONE` (default `Asia/Kolkata`) and `DB_TIME_ZONE` (default `+05:30`) |
+| Background checks | No always-running server: the checks run after page requests (at most once a minute) and from Vercel Cron (`vercel.json`, daily on the Hobby plan) via `/api/cron` |
+| Backups | The nightly `mysqldump` backup is off on Vercel; use the database provider's backups |
+| Build | `npm run vercel-build` (used by Vercel automatically) applies the migrations, creates the admin account and, with `DEMO_DATA=1`, loads the demo data once, then builds |
+
+**Environment variables to set in Vercel** (Project → Settings → Environment Variables): `AUTH_SECRET`, `QR_MASTER_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, optionally `DEMO_DATA=1` with `SEED_DEMO_PASSWORD`, `APP_URL` (the site address), and SMTP settings for email. The database and Blob variables are added by their integrations.
+
+---
+
 ## Running in Production
 
 ```bash

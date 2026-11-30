@@ -1,4 +1,5 @@
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from "mysql2/promise";
+import { DB_TIME_ZONE, dbOptions } from "./db-config";
 
 type Params = (string | number | boolean | null | Date)[];
 
@@ -7,15 +8,16 @@ const globalForDb = globalThis as unknown as { __hmsPool?: Pool };
 export const pool: Pool =
   globalForDb.__hmsPool ??
   mysql.createPool({
-    host: process.env.DATABASE_HOST || "localhost",
-    port: Number(process.env.DATABASE_PORT || 3306),
-    user: process.env.DATABASE_USER || "root",
-    password: process.env.DATABASE_PASSWORD || "",
-    database: process.env.DATABASE_NAME || "hostel_management",
-    connectionLimit: 10,
+    ...dbOptions(),
+    connectionLimit: process.env.VERCEL ? 3 : 10,
     dateStrings: true,
     decimalNumbers: true,
   });
+
+// Every connection works in the hostel's time zone (servers such as Vercel run on UTC)
+if (!globalForDb.__hmsPool) {
+  (pool as unknown as { pool: { on: (e: string, cb: (c: { query: (sql: string) => void }) => void) => void } }).pool.on("connection", (c) => c.query(`SET time_zone = '${DB_TIME_ZONE.replace(/[^0-9:+-]/g, "")}'`));
+}
 
 if (process.env.NODE_ENV !== "production") globalForDb.__hmsPool = pool;
 

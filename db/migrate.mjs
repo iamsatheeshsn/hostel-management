@@ -2,28 +2,20 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { config } from "dotenv";
 import mysql from "mysql2/promise";
+import { dbOptions, DB_TIME_ZONE } from "./config.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-config({ path: path.join(__dirname, "..", ".env.local") });
 
-const dbName = process.env.DATABASE_NAME || "hostel_management";
-if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error("Invalid DATABASE_NAME");
-
-const base = {
-  host: process.env.DATABASE_HOST || "localhost",
-  port: Number(process.env.DATABASE_PORT || 3306),
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  multipleStatements: true,
-};
+const { database: dbName, ...base } = { ...dbOptions(), multipleStatements: true };
+if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error("Invalid database name");
 
 const server = await mysql.createConnection(base);
 await server.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
 await server.end();
 
 const conn = await mysql.createConnection({ ...base, database: dbName });
+await conn.query(`SET time_zone = '${DB_TIME_ZONE}'`);
 await conn.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
   name VARCHAR(190) PRIMARY KEY,
   applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
