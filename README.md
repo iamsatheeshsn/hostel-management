@@ -35,7 +35,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 
 | Area | Features |
 |---|---|
-| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; 8-hour sessions, lockout after 5 failed attempts, change password |
+| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; **you stay signed in until you press Sign out** (the session is renewed while the app is used; a deactivated account is signed out at its next page), lockout after 5 failed attempts, change password |
 | Admin dashboard | Residents, occupied / vacant beds, unavailable rooms, occupancy per block, students waiting for a room, recent room activity |
 | Hostel setup | Blocks (boys / girls / mixed) with floors, warden assignment, bulk room creation, add floors |
 | Rooms & allocation | Colour-coded room board per block and floor, room page with beds, allocate a waiting student to a free bed, release a bed, change capacity (1–3), type and status |

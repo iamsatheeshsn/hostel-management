@@ -92,7 +92,7 @@ export default async function LoginChooser() {
         </ul>
 
         <p className="mt-10 flex items-center gap-2 text-xs text-ink-400">
-          <ShieldCheck className="size-4" /> Secure sign-in. Your session ends automatically after 8 hours.
+          <ShieldCheck className="size-4" /> Secure sign-in. You stay signed in on this device until you sign out.
         </p>
       </div>
     </div>

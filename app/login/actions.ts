@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { execute, queryOne } from "@/lib/db";
-import { HOME, loginPath, ROLES, SESSION_COOKIE, SESSION_HOURS, signSession, type Role } from "@/lib/session";
+import { HOME, loginPath, ROLES, SESSION_COOKIE, sessionCookie, signSession, type Role } from "@/lib/session";
 import { PORTALS } from "@/lib/portals";
 import { getSession } from "@/lib/auth";
 import { str, type FormState } from "@/lib/utils";
@@ -59,13 +59,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
 
   await execute("UPDATE users SET last_login_at = NOW() WHERE id = ?", [user.id]);
   const token = await signSession({ uid: user.id, role: user.role, name: user.name });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_HOURS * 3600,
-  });
+  (await cookies()).set(sessionCookie(token));
 
   const home = HOME[user.role];
   redirect(next && next.startsWith(home) ? next : home);

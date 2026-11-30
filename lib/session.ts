@@ -2,10 +2,30 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export type Role = "admin" | "warden" | "canteen" | "staff" | "asset" | "student" | "parent";
-export type Session = { uid: number; role: Role; name: string };
+export type Session = { uid: number; role: Role; name: string; /** When the token runs out (seconds) */ exp?: number };
 
 export const SESSION_COOKIE = "hms_session";
-export const SESSION_HOURS = 8;
+/**
+ * People stay signed in until they press Sign out. A session lasts 400 days (the longest a browser
+ * keeps a cookie) and is renewed at most once a day while the app is being used, so it never runs out.
+ */
+export const SESSION_DAYS = 400;
+export const RENEW_AFTER_SECONDS = 24 * 3600;
+
+/** True when the session should get a fresh token (it is a day old, or an older short-lived one). */
+export const needsRenewal = (s: Session) => !s.exp || s.exp - Date.now() / 1000 < SESSION_DAYS * 24 * 3600 - RENEW_AFTER_SECONDS;
+
+/** Cookie settings for the session (sign-in and renewal use the same). */
+export const sessionCookie = (token: string) =>
+  ({
+    name: SESSION_COOKIE,
+    value: token,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_DAYS * 24 * 3600,
+  }) as const;
 
 function key() {
   const secret = process.env.AUTH_SECRET;
@@ -18,7 +38,7 @@ export async function signSession(s: Session): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(s.uid))
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_HOURS}h`)
+    .setExpirationTime(`${SESSION_DAYS}d`)
     .sign(key());
 }
 
@@ -26,7 +46,7 @@ export async function verifySession(token: string | undefined): Promise<Session 
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return { uid: Number(payload.sub), role: payload.role as Role, name: String(payload.name ?? "") };
+    return { uid: Number(payload.sub), role: payload.role as Role, name: String(payload.name ?? ""), exp: payload.exp };
   } catch {
     return null;
   }

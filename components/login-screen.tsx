@@ -82,7 +82,7 @@ export function LoginScreen({ role, college, next }: { role: Role; college: stri
                 </div>
               </div>
               <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-ink-400">
-                <ShieldCheck className="size-4 shrink-0" /> Secure sign-in for {p.who}. Sessions end after 8 hours.
+                <ShieldCheck className="size-4 shrink-0" /> Secure sign-in for {p.who}. You stay signed in until you sign out.
               </p>
             </section>
           </main>
