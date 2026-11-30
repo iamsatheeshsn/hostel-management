@@ -293,6 +293,8 @@ function open(): DatabaseSync {
     const demo = process.env.SEED_DEMO_PASSWORD;
     if (admin) d.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE role = 'admin'").run(bcrypt.hashSync(admin, 10));
     if (demo) d.prepare("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE role <> 'admin'").run(bcrypt.hashSync(demo, 10));
+    // Only whether each password is set (never the values), so sign-in problems can be told apart in the logs
+    console.log(`[snapshot] working copy ready; passwords from environment: admin ${admin ? "set" : "MISSING"}, demo ${demo ? "set" : "MISSING"}`);
   }
 
   // Unique indexes by columns, so duplicate errors can name the MySQL key (see isDuplicate)
