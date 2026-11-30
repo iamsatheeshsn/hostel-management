@@ -11,6 +11,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: ["mysql2", "bcryptjs", "exceljs", "nodemailer"],
+  // Snapshot mode (DATA_SNAPSHOT=1) reads db/snapshot at run time, so ship it with every server function
+  outputFileTracingIncludes: { "/**": ["./db/snapshot/**/*"] },
   experimental: { serverActions: { bodySizeLimit: "16mb" } },
   poweredByHeader: false,
   async headers() {

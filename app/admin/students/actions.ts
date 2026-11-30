@@ -150,7 +150,7 @@ export async function readmitAction(form: FormData) {
     await execute("UPDATE students SET status='active', left_on=NULL, exit_reason=NULL, joined_on=? WHERE id=?", [today(), studentId], conn);
     await execute("UPDATE users SET status='active' WHERE id=?", [s.user_id], conn);
     await execute(
-      "UPDATE users u JOIN parents p ON p.user_id = u.id JOIN student_parents sp ON sp.parent_id = p.id SET u.status='active' WHERE sp.student_id = ?",
+      "UPDATE users SET status='active' WHERE id IN (SELECT p.user_id FROM parents p JOIN student_parents sp ON sp.parent_id = p.id WHERE sp.student_id = ?)",
       [studentId],
       conn
     );

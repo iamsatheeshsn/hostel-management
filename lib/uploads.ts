@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 
 /**
  * Uploaded files (bills, photos) are stored in Vercel Blob when the project has a Blob store
@@ -14,7 +15,10 @@ const USE_BLOB = !!process.env.BLOB_READ_WRITE_TOKEN;
 export const MAX_UPLOAD_BYTES = (process.env.VERCEL ? 4 : 5) * 1024 * 1024;
 const MAX_LABEL = `${MAX_UPLOAD_BYTES / 1024 / 1024} MB`;
 
-const ROOT = path.resolve(process.cwd(), process.env.UPLOAD_DIR || "./storage/uploads");
+// In snapshot mode (DATA_SNAPSHOT=1) new files go to the temp folder; the snapshot's own files are read from db/snapshot/uploads
+const SNAPSHOT = process.env.DATA_SNAPSHOT === "1";
+const ROOT = SNAPSHOT ? path.join(os.tmpdir(), "hms-uploads") : path.resolve(process.cwd(), process.env.UPLOAD_DIR || "./storage/uploads");
+const SNAPSHOT_FILES = path.join(process.cwd(), "db", "snapshot", "uploads");
 
 const SIGNATURES: { mime: string; ext: string; test: (b: Buffer) => boolean }[] = [
   { mime: "image/jpeg", ext: "jpg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -84,5 +88,10 @@ export async function readUpload(stored: string) {
   }
   const abs = path.resolve(ROOT, stored);
   if (!abs.startsWith(ROOT + path.sep)) throw new UploadError("Invalid path");
+  if (SNAPSHOT) {
+    const bundled = path.resolve(SNAPSHOT_FILES, stored);
+    if (!bundled.startsWith(SNAPSHOT_FILES + path.sep)) throw new UploadError("Invalid path");
+    return readFile(abs).catch(() => readFile(bundled));
+  }
   return readFile(abs);
 }

@@ -15,7 +15,9 @@
     "db:seed-leave": "node db/seed-leave.mjs",
     "db:seed-assets": "node db/seed-assets.mjs",
     "db:seed-photos": "node db/seed-photos.mjs",
-    "vercel-build": "node db/vercel-build.mjs"
+    "vercel-build": "node db/vercel-build.mjs",
+    "dev:snapshot": "node db/dev-snapshot.mjs",
+    "db:snapshot": "node db/make-snapshot.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",

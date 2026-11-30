@@ -144,11 +144,11 @@ export async function vacateStudent(studentId: number, date: string, reason: str
     await execute("UPDATE users SET status = 'inactive' WHERE id = ?", [s.user_id], conn);
     // Deactivate parent logins that no longer have any child living in the hostel
     await execute(
-      `UPDATE users u JOIN parents p ON p.user_id = u.id
-          SET u.status = 'inactive'
-        WHERE p.id IN (SELECT parent_id FROM student_parents WHERE student_id = ?)
-          AND NOT EXISTS (SELECT 1 FROM student_parents sp JOIN students st ON st.id = sp.student_id
-                           WHERE sp.parent_id = p.id AND st.status <> 'vacated')`,
+      `UPDATE users SET status = 'inactive'
+        WHERE id IN (SELECT p.user_id FROM parents p
+                      WHERE p.id IN (SELECT parent_id FROM student_parents WHERE student_id = ?)
+                        AND NOT EXISTS (SELECT 1 FROM student_parents sp JOIN students st ON st.id = sp.student_id
+                                         WHERE sp.parent_id = p.id AND st.status <> 'vacated'))`,
       [studentId],
       conn
     );

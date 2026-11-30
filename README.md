@@ -412,6 +412,16 @@ The app runs on Vercel with a few differences from a normal server, all handled 
 | Backups | The nightly `mysqldump` backup is off on Vercel; use the database provider's backups |
 | Build | `npm run vercel-build` (used by Vercel automatically) applies the migrations, creates the admin account and, with `DEMO_DATA=1`, loads the demo data once, then builds |
 
+### Without a database server (demo snapshot)
+
+Set `DATA_SNAPSHOT=1` and the app runs on **`db/snapshot/`**, a SQLite copy of the database with its photos and bills that ships with the code, so no MySQL server is needed (this is how the Vercel demo runs).
+
+- **Make or refresh the snapshot** from your local MySQL: `npm run db:snapshot`, then commit `db/snapshot/`. Password hashes, phone bindings and the sign-in log are not copied.
+- **Passwords:** admins sign in with `SEED_ADMIN_PASSWORD`, every other account (students, parents, staff) with `SEED_DEMO_PASSWORD`; set both in Vercel.
+- **Changes are temporary:** each Vercel server works on its own copy in its temp folder, so anything saved on the site is lost when that server is recycled and may not be visible to other visitors. Use a real MySQL database (above) to keep data.
+- **Try it locally:** `npm run dev:snapshot` (http://localhost:3002, no MySQL needed).
+- `lib/snapshot-db.ts` translates the app's MySQL statements to SQLite (`IF`, `NOW()`, `INTERVAL`, `GROUP_CONCAT … SEPARATOR`, `ON DUPLICATE KEY UPDATE`, `FIELD`, `DATE_FORMAT` and so on) and returns mysql2-shaped results, so the rest of the app is unchanged.
+
 **Environment variables to set in Vercel** (Project → Settings → Environment Variables): `AUTH_SECRET`, `QR_MASTER_KEY`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, optionally `DEMO_DATA=1` with `SEED_DEMO_PASSWORD`, `APP_URL` (the site address), and SMTP settings for email. The database and Blob variables are added by their integrations.
 
 ---

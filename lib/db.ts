@@ -1,12 +1,15 @@
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from "mysql2/promise";
 import { DB_TIME_ZONE, dbOptions } from "./db-config";
+import { SNAPSHOT, snapshotPool } from "./snapshot-db";
 
 type Params = (string | number | boolean | null | Date)[];
 
 const globalForDb = globalThis as unknown as { __hmsPool?: Pool };
 
+// DATA_SNAPSHOT=1: a bundled SQLite copy instead of a MySQL server (see lib/snapshot-db.ts)
 export const pool: Pool =
   globalForDb.__hmsPool ??
+  (SNAPSHOT ? (snapshotPool() as unknown as Pool) : null) ??
   mysql.createPool({
     ...dbOptions(),
     connectionLimit: process.env.VERCEL ? 3 : 10,
@@ -15,7 +18,7 @@ export const pool: Pool =
   });
 
 // Every connection works in the hostel's time zone (servers such as Vercel run on UTC)
-if (!globalForDb.__hmsPool) {
+if (!globalForDb.__hmsPool && !SNAPSHOT) {
   (pool as unknown as { pool: { on: (e: string, cb: (c: { query: (sql: string) => void }) => void) => void } }).pool.on("connection", (c) => c.query(`SET time_zone = '${DB_TIME_ZONE.replace(/[^0-9:+-]/g, "")}'`));
 }
 
