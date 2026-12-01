@@ -7,7 +7,7 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", axes: ["opsz"] });
 
 export const metadata: Metadata = {
-  title: { default: "Hostel Management", template: "%s · Hostel Management" },
+  title: { default: "C.A.T Hostel", template: "%s · C.A.T Hostel" },
   description: "Rooms, students, food and parents: one calm place for the whole hostel.",
 };
 

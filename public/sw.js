@@ -2,7 +2,7 @@
 // It is registered for the whole site so the sign-in page at /login/student is part of the app,
 // but it only ever touches student pages: every other request goes straight to the network.
 // Pages: network first, falling back to the last copy. Static assets: cache first.
-const CACHE = "hostelry-student-v2";
+const CACHE = "cat-student-v3";
 // Registered as /sw.js?mode=dev on the development server: keeps the app installable there,
 // but never serves cached code (development files change on every save).
 const DEV = new URL(self.location.href).searchParams.get("mode") === "dev";
@@ -54,13 +54,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Built files and icons used by student pages: cache first (their names change with every release)
-  if (!DEV && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/pwa-icon/"))) {
+  if (!DEV && (url.pathname.startsWith("/_next/static/") || (url.pathname.startsWith("/pwa-icon/") || url.pathname.startsWith("/brand/")))) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
           hit ||
           fetch(req).then(async (res) => {
-            if (res.ok && (url.pathname.startsWith("/pwa-icon/") || (await fromStudentPage(event)))) {
+            if (res.ok && ((url.pathname.startsWith("/pwa-icon/") || url.pathname.startsWith("/brand/")) || (await fromStudentPage(event)))) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));
             }

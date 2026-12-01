@@ -9,10 +9,10 @@ import { userPhotoUrl } from "@/components/student-photo";
 import { StudentBackdrop, StudentTabBar, StudentTopBar } from "./student-nav";
 
 export const metadata: Metadata = {
-  title: { default: "Hostelry", template: "%s · Hostelry" },
+  title: { default: "C.A.T Hostel", template: "%s · C.A.T Hostel" },
   manifest: "/student.webmanifest",
-  appleWebApp: { capable: true, title: "Hostelry", statusBarStyle: "default" },
-  icons: { apple: "/pwa-icon/180" },
+  appleWebApp: { capable: true, title: "C.A.T", statusBarStyle: "default" },
+  icons: { apple: "/brand/icon-180.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#f7f4fc", width: "device-width", initialScale: 1, viewportFit: "cover" };

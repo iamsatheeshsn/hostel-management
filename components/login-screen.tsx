@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft, BedDouble, Check, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
 import type { Role } from "@/lib/session";
 import { PORTALS } from "@/lib/portals";
 import { PORTAL_ICONS } from "@/components/portal-icon";
 import { LoginForm } from "@/app/login/login-form";
 import { StudentLogin } from "@/components/student-login";
+import { BRAND } from "@/lib/brand";
 
 /** Themed sign-in screen for one portal. Colours come from the portal's [data-portal] theme. */
 export function LoginScreen({ role, college, next, captchaKey }: { role: Role; college: string; next?: string; captchaKey?: string | null }) {
@@ -25,18 +26,16 @@ export function LoginScreen({ role, college, next, captchaKey }: { role: Role; c
         <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-5 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-8 lg:py-10">
           <header className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="relative grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 shadow-lg shadow-brand-900/40">
-                <BedDouble className="size-5" />
-                <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-ink-950 bg-saffron-400" />
-              </div>
-              <div className="leading-tight">
-                <p className="font-display text-base font-semibold">Hostelry</p>
-                <p className="text-xs text-ink-400">{college}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={BRAND.logo} alt={BRAND.short} className="size-11 shrink-0 rounded-xl shadow-lg shadow-black/40 ring-1 ring-white/15" />
+              <div className="min-w-0 leading-tight" title={college}>
+                <p className="font-display text-[15px] font-semibold sm:text-base">{BRAND.name}</p>
+                <p className="text-xs text-ink-400">Hostel Management</p>
               </div>
             </div>
             <Link
               href="/login"
-              className="pwa-hide inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-ink-300 backdrop-blur transition hover:bg-white/10 hover:text-white"
+              className="pwa-hide inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-ink-300 backdrop-blur transition hover:bg-white/10 hover:text-white"
             >
               <ArrowLeft className="size-3.5" /> All portals
             </Link>

@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BedDouble, LifeBuoy, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, LifeBuoy, ShieldCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { HOME, loginPath, ROLES } from "@/lib/session";
 import { PORTALS } from "@/lib/portals";
-import { getSettings } from "@/lib/settings";
 import { PORTAL_ICONS } from "@/components/portal-icon";
+import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = { title: "Choose your portal" };
 
 export default async function LoginChooser() {
   const session = await getSession();
   if (session) redirect(HOME[session.role]);
-  const settings = await getSettings();
 
   return (
     <div className="relative isolate min-h-dvh overflow-clip bg-ink-950 text-white">
@@ -21,13 +20,11 @@ export default async function LoginChooser() {
       <div className="dots absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-14">
         <header className="flex items-center gap-3">
-          <div className="relative grid size-11 place-items-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-700">
-            <BedDouble className="size-5" />
-            <span className="absolute -right-1 -top-1 size-3 rounded-full border-2 border-ink-950 bg-saffron-400" />
-          </div>
-          <div className="leading-tight">
-            <p className="font-display text-lg font-semibold">Hostelry</p>
-            <p className="text-xs text-ink-400">{settings.college_name || "College Hostel"}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={BRAND.logo} alt={BRAND.short} className="size-12 shrink-0 rounded-xl shadow-lg shadow-black/40 ring-1 ring-white/15" />
+          <div className="min-w-0 leading-tight">
+            <p className="font-display text-base font-semibold sm:text-lg">{BRAND.name}</p>
+            <p className="text-xs text-ink-400">Hostel Management</p>
           </div>
         </header>
 

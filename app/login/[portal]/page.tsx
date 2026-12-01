@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ portal: s
     return {
       title,
       manifest: "/student.webmanifest",
-      appleWebApp: { capable: true, title: "Hostelry", statusBarStyle: "black-translucent" },
-      icons: { apple: "/pwa-icon/180" },
+      appleWebApp: { capable: true, title: "C.A.T", statusBarStyle: "black-translucent" },
+      icons: { apple: "/brand/icon-180.png" },
     };
   return { title };
 }

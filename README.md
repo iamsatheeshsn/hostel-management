@@ -68,7 +68,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Backups | Automatic nightly backup (database + uploaded files) after 2 AM, "Back up now" button, newest 14 kept, database file download, restore steps |
 | Rules enforced | Stock can't go below zero (issues and adjustments are checked inside a locked transaction), wasted can't exceed prepared, bills are checked by file content and served only to canteen / admin, one serve per student per meal, QR valid only for ~30–60 s and only from the linked phone, max 3 per room, one active bed per student, block gender matches student, rooms under maintenance can't be allocated, capacity can't drop below occupied beds, every change audit-logged |
 
-The UI brand name **Hostelry** is a working name. The college name, meal timings and cut-off are in **Admin → Settings**.
+The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the name and logo are in `lib/brand.ts` and `public/brand/`. The college name used in e-mails and labels, meal timings and cut-off are in **Admin → Settings**.
 
 > **Email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` in `.env.local` and restart. Until then, emails are kept in **Notifications → Message log** as "Not sent" and can be retried. Set `APP_URL` so the button in emails points to the right address.
 > **WhatsApp:** at launch use *click-to-chat* (free). For automatic sending choose *API* in Settings, set `WHATSAPP_API_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, and get a template approved by Meta with one body variable (default name `hostel_alert`).

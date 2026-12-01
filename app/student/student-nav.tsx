@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Bell, CalendarDays, DoorOpen, House, QrCode, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStudentServiceWorker } from "@/components/student-pwa";
+import { BRAND } from "@/lib/brand";
 
 const tabs = [
   { href: "/student", label: "Home", icon: House },
@@ -44,10 +45,10 @@ export function StudentTopBar({ college, initials, unread, photo }: { college: s
     >
       <div className="flex h-14 items-center gap-2.5 px-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/pwa-icon/192" alt="" className="size-8 rounded-[10px] shadow-sm" />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className={cn("font-display text-[16px] font-semibold", dark ? "text-white" : "text-ink-900")}>Hostelry</p>
-          <p className={cn("truncate text-[11px] font-medium", dark ? "text-white/55" : "text-muted")}>{college}</p>
+        <img src={BRAND.logo} alt={BRAND.short} className="size-9 shrink-0 rounded-[11px] shadow-sm" />
+        <div className="min-w-0 flex-1 leading-tight" title={college}>
+          <p className={cn("line-clamp-2 font-display text-[13.5px] font-semibold leading-[1.15]", dark ? "text-white" : "text-ink-900")}>{BRAND.name}</p>
+          <p className={cn("truncate text-[10.5px] font-medium", dark ? "text-white/55" : "text-muted")}>Hostel</p>
         </div>
         <Link
           href="/student/alerts"

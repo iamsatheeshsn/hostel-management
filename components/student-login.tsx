@@ -1,6 +1,7 @@
 import { BellRing, DoorOpen, QrCode } from "lucide-react";
 import { StudentLoginForm } from "@/app/login/student-login-form";
 import { CAPTURE_INSTALL_SCRIPT, InstallStudentApp } from "@/components/student-pwa";
+import { BRAND } from "@/lib/brand";
 
 const FEATURES = [
   { icon: QrCode, label: "Meal QR" },
@@ -44,10 +45,10 @@ export function StudentLogin({ college, next }: { college: string; next?: string
               <div className="relative">
                 <div className="absolute inset-0 -z-10 scale-125 rounded-[30px] bg-brand-500/40 blur-2xl" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/pwa-icon/192" alt="" className="size-[84px] rounded-[26px] shadow-xl shadow-black/40 ring-1 ring-white/20 [@media(max-height:720px)]:size-16 [@media(max-height:720px)]:rounded-[20px]" />
+                <img src={BRAND.logo} alt={BRAND.short} className="size-[84px] rounded-[26px] shadow-xl shadow-black/40 ring-1 ring-white/20 [@media(max-height:720px)]:size-16 [@media(max-height:720px)]:rounded-[20px]" />
               </div>
-              <h1 className="mt-5 font-display text-[2rem] [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-[1.7rem] font-semibold leading-none tracking-tight">Hostelry</h1>
-              <p className="mt-2 text-sm text-ink-300">{college}</p>
+              <h1 className="mt-5 font-display max-w-xs text-[1.75rem] [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-[1.5rem] font-semibold leading-[1.1] tracking-tight">{BRAND.name}</h1>
+              <p className="mt-2 text-sm text-ink-300" title={college}>Hostel · Student app</p>
 
               <ul className="mt-6 flex gap-2 [@media(max-height:720px)]:hidden">
                 {FEATURES.map(({ icon: Icon, label }) => (

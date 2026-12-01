@@ -136,7 +136,7 @@ export default async function ProfilePage() {
         </form>
       </AppCard>
 
-      <p className="pb-2 text-center text-[11px] text-muted">Hostelry · Student app</p>
+      <p className="pb-2 text-center text-[11px] text-muted">College of Architecture Trivandrum · Student app</p>
     </div>
   );
 }

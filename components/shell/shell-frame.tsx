@@ -40,6 +40,7 @@ import {
 import type { Role } from "@/lib/session";
 import { allows, deniedMessage, type Access, type Act, type ModuleKey } from "@/lib/rbac-catalog";
 import { cn, initials } from "@/lib/utils";
+import { BRAND } from "@/lib/brand";
 
 type Item = { label: string; href?: string; icon: React.ComponentType<{ className?: string }>; soon?: boolean; /** Shown only when the role has this permission */ module?: ModuleKey; act?: Act };
 type Group = { title?: string; items: Item[] };
@@ -194,13 +195,13 @@ function Brand({ college, role }: { college: string; role: Role }) {
   return (
     <div className="px-2">
       <div className="flex items-center gap-3">
-        <div className="relative grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-300 via-brand-500 to-brand-700 shadow-lg shadow-brand-900/50 ring-1 ring-white/20">
-          <BedDouble className="size-5 text-white" />
-          <span className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-ink-900 bg-gradient-to-br from-saffron-300 to-saffron-500" />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={BRAND.logo} alt={BRAND.short} className="size-12 shrink-0 rounded-2xl shadow-lg shadow-black/40 ring-1 ring-white/15" />
         <div className="min-w-0 leading-tight">
-          <p className="font-display text-[18px] font-semibold tracking-tight text-white">Hostelry</p>
-          <p className="truncate text-[11px] font-medium text-white/55">{college}</p>
+          <p className="font-display text-[15px] font-semibold leading-[1.15] tracking-tight text-white" title={college}>
+            {BRAND.name}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] font-medium text-white/55">Hostel Management</p>
         </div>
       </div>
       <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-saffron-300 ring-1 ring-white/10">
