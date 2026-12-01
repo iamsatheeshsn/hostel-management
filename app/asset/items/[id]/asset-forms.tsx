@@ -17,7 +17,7 @@ export function MoveForm({ id, locations, current }: { id: number; locations: Lo
       <Field label="Move to" htmlFor="loc" required error={state?.errors?.loc}>
         <LocationSelect options={locations} defaultValue={current} required />
       </Field>
-      <Field label="Note" htmlFor="move-note">
+      <Field label="Note" htmlFor="move-note" hint="Optional: shows in the history">
         <Input id="move-note" name="note" placeholder="e.g. Swapped with a broken one" maxLength={255} />
       </Field>
       <SubmitButton className="w-full" pendingText="Moving…">
@@ -42,7 +42,7 @@ export function StatusForm({ id, status, options }: { id: number; status: string
           ))}
         </Select>
       </Field>
-      <Field label="Note" htmlFor="status-note">
+      <Field label="Note" htmlFor="status-note" hint="Optional: shows in the history">
         <Input id="status-note" name="note" placeholder="e.g. Leg broken, sent to carpenter" maxLength={255} />
       </Field>
       <SubmitButton variant="dark" className="w-full" pendingText="Saving…">
@@ -73,10 +73,10 @@ export function DetailsForm({ id, values }: { id: number; values: { purchase_dat
       <Field label="Warranty until" htmlFor="warranty_until" error={e.warranty_until}>
         <Input id="warranty_until" name="warranty_until" type="date" defaultValue={values.warranty_until ?? ""} />
       </Field>
-      <Field label="Notes" htmlFor="notes" className="sm:col-span-2">
+      <Field label="Notes" htmlFor="notes" hint="Up to 255 characters" className="sm:col-span-2">
         <Textarea id="notes" name="notes" rows={2} defaultValue={values.notes ?? ""} maxLength={255} />
       </Field>
-      <div className="flex justify-end sm:col-span-2">
+      <div className="flex justify-end border-t border-line/80 pt-4 sm:col-span-2">
         <SubmitButton variant="secondary" pendingText="Saving…">
           <Save className="size-4" /> Save details
         </SubmitButton>
