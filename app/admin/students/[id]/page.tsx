@@ -21,6 +21,8 @@ import { MealDot } from "@/components/meal-chip";
 import { LEAVE_SELECT, fmtDT, type LeaveRow } from "@/lib/leave";
 import { LeaveBadge } from "@/components/leave-ui";
 import { StudentPhoto } from "@/components/student-photo";
+import { requirePage } from "@/lib/rbac";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -56,6 +58,8 @@ export default async function StudentProfile({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ created?: string; updated?: string }>;
 }) {
+  await requirePage("students");
+  const [may, rooms] = await Promise.all([perms("students"), perms("rooms")]);
   const { id } = await params;
   const sp = await searchParams;
   const s = await queryOne<Student>(
@@ -103,11 +107,13 @@ export default async function StudentProfile({
         crumbs={[{ label: "Students", href: "/admin/students" }, { label: s.full_name }]}
         actions={
           <>
-            <LinkButton href={`/admin/students/${s.id}/edit`} variant="secondary">
-              <Pencil className="size-4" /> Edit
-            </LinkButton>
-            {current && <VacateButton studentId={s.id} name={s.full_name.split(" ")[0]} reasons={exitReasons} />}
-            {s.status === "vacated" && (
+            {may.edit && (
+              <LinkButton href={`/admin/students/${s.id}/edit`} variant="secondary">
+                <Pencil className="size-4" /> Edit
+              </LinkButton>
+            )}
+            {current && may.delete && <VacateButton studentId={s.id} name={s.full_name.split(" ")[0]} reasons={exitReasons} />}
+            {s.status === "vacated" && may.edit && (
               <form action={readmitAction}>
                 <input type="hidden" name="student_id" value={s.id} />
                 <Button variant="secondary">
@@ -159,7 +165,7 @@ export default async function StudentProfile({
                   <p className="text-xs font-semibold text-body">Meal QR phone</p>
                   <p className="text-[11px] text-muted">{s.device_id ? `Linked ${formatDate(s.device_bound_at)}` : "Not linked yet"}</p>
                 </div>
-                {s.device_id && (
+                {s.device_id && may.edit && (
                   <ConfirmButton
                     action={resetDeviceAction}
                     fields={{ student_id: s.id }}
@@ -189,7 +195,7 @@ export default async function StudentProfile({
                       <p className="font-semibold text-body">{p.name}</p>
                       <Badge tone="slate" className="mt-0.5 capitalize">{p.relation}</Badge>
                     </div>
-                    {p.user_id ? <UserPhotoButton userId={p.user_id} name={p.name} v={p.photo_v} /> : null}
+                    {p.user_id && may.edit ? <UserPhotoButton userId={p.user_id} name={p.name} v={p.photo_v} /> : null}
                   </div>
                   <p className="flex items-center gap-2 text-sm text-muted">
                     <Phone className="size-3.5" /> {p.mobile}
@@ -223,7 +229,8 @@ export default async function StudentProfile({
               title="Room"
               description={room ? `Since ${formatDate(room.start_date)}` : current ? "No bed allocated yet" : "Not a current resident"}
               action={
-                current && (
+                current &&
+                rooms.edit && (
                   <div className="flex gap-2">
                     {room && <ReleaseButton studentId={s.id} />}
                     <AllocateButton studentId={s.id} beds={beds} transfer={!!room} />

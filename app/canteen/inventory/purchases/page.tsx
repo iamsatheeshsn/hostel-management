@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Paperclip, Receipt } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { money } from "@/lib/inventory";
 import { cn, formatDate } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { LinkButton } from "@/components/ui/button";
 import { InventoryHeader } from "../inventory-tabs";
 import { paginate } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Purchases" };
 
@@ -23,7 +24,8 @@ const FILTERS = [
 ];
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ f?: string; month?: string; page?: string }> }) {
-  await requireRole("canteen", "admin");
+  await requirePage("inventory");
+  const may = await perms("inventory");
   const sp = await searchParams;
   const f = FILTERS.some((x) => x.key === sp.f) ? sp.f! : "all";
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : new Date().toISOString().slice(0, 7);
@@ -85,7 +87,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             </div>
           </div>
           {rows.length === 0 ? (
-            <EmptyState icon={<Receipt className="size-6" />} title="No purchases here" action={<LinkButton href="/canteen/inventory/purchases/new">New purchase</LinkButton>} />
+            <EmptyState icon={<Receipt className="size-6" />} title="No purchases here" action={may.add && <LinkButton href="/canteen/inventory/purchases/new">New purchase</LinkButton>} />
           ) : (
             <Table>
               <thead>

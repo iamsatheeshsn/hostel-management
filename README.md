@@ -40,7 +40,8 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Hostel setup | Blocks (boys / girls / mixed) with floors, warden assignment, bulk room creation, add floors |
 | Rooms & allocation | Colour-coded room board per block and floor, room page with beds, allocate a waiting student to a free bed, release a bed, change capacity (1–3), type and status |
 | Students | List with tabs and search, add / edit with parent details (siblings share one parent account), profile with room and history, allocate / transfer, mark as left hostel, re-admit |
-| Staff & users | Add admins, wardens, canteen staff, hostel staff and asset managers, reset password (temporary password shown once), activate / deactivate |
+| Staff & users | Add staff accounts with a role, change an account's role, reset password (temporary password shown once), activate / deactivate |
+| Roles & permissions (RBAC) | On the Staff & users page: the built-in roles (Administrator, Warden, Canteen staff, Hostel staff, Asset manager) and custom roles (for example Accountant) that sign in through one of the staff portals. A permission matrix sets **View / Add / Edit / Delete for every screen**; menus, pages, buttons and server actions all follow it, and a refused screen or change shows a clear notice. The Administrator role always has full access and is the only one that can manage roles. Every change is in the Activity log |
 | Night headcount (warden) | Room-by-room round on the phone: present / absent tonight and tomorrow's Breakfast, Lunch, Evening Snacks, Dinner; "Save & next room"; locks at the cut-off time (admin can still edit) |
 | Student app (PWA) | Installable from `/student` or its sign-in page `/login/student` (which is part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; signing out stays inside the app); home with today's meals and tomorrow's booking (students can pre-mark before the round), live meal QR that changes every 30 s, 14-day meal history, profile with roommates and password change |
 | Canteen | Today's booked vs served per meal, tomorrow's headcount with veg / non-veg; scanner with camera QR reading, automatic meal detection, served / already served / not booked / rejected screens, "serve as extra", manual search fallback, live counters |
@@ -324,6 +325,7 @@ WhatsApp is sent automatically in **API** mode; in **Click-to-chat** mode it app
 | `notifications`, `notification_templates` | Message log and templates |
 | `complaints`, `complaint_files`, `complaint_events`, `technicians` | Complaint tickets, their photos (reported and finished work), timeline, and technicians |
 | `asset_types`, `places`, `assets`, `asset_moves` | Kinds of asset with number prefixes, non-room places, numbered assets and their move / status history |
+| `roles`, `role_permissions` | Built-in and custom roles and their View / Add / Edit / Delete permissions per screen (`users.role_id` links an account to a custom role) |
 | `settings`, `audit_logs`, `login_history`, `schema_migrations` | Configuration, audit, migrations |
 
 ---

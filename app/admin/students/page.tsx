@@ -9,6 +9,8 @@ import { LinkButton } from "@/components/ui/button";
 import { paginate } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
 import { StudentPhoto } from "@/components/student-photo";
+import { requirePage } from "@/lib/rbac";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Students" };
 
@@ -38,6 +40,8 @@ type Row = {
 };
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; page?: string }> }) {
+  await requirePage("students");
+  const may = await perms("students");
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "current";
@@ -82,14 +86,16 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         title="Students"
         description="Everyone who lives, or has lived, in the hostel."
         actions={
-          <>
-            <LinkButton href="/admin/students/import" variant="secondary">
-              <FileSpreadsheet className="size-4" /> Import from Excel
-            </LinkButton>
-            <LinkButton href="/admin/students/new">
-              <UserPlus className="size-4" /> Add student
-            </LinkButton>
-          </>
+          may.add && (
+            <>
+              <LinkButton href="/admin/students/import" variant="secondary">
+                <FileSpreadsheet className="size-4" /> Import from Excel
+              </LinkButton>
+              <LinkButton href="/admin/students/new">
+                <UserPlus className="size-4" /> Add student
+              </LinkButton>
+            </>
+          )
         }
       />
 
@@ -126,7 +132,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             icon={<Users className="size-6" />}
             title={q ? `No students match "${q}"` : "No students here yet"}
             description={q ? "Try a different name, number or room." : "Add students one by one, or import many at once from Excel."}
-            action={!q && <LinkButton href="/admin/students/new">Add student</LinkButton>}
+            action={!q && may.add && <LinkButton href="/admin/students/new">Add student</LinkButton>}
           />
         ) : (
           <Table>

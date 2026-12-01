@@ -12,10 +12,12 @@ import { HeadcountTable, MealStatCards } from "@/components/meal-stats";
 import { buttonClass, LinkButton } from "@/components/ui/button";
 import { paginateArray } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { requirePage } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Meals" };
 
 export default async function MealsReport({ searchParams }: { searchParams: Promise<{ date?: string; meal?: string; missed?: string; extras?: string; absent?: string }> }) {
+  await requirePage("meals");
   const sp = await searchParams;
   const today = localDate();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;

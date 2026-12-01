@@ -5,10 +5,12 @@ import { PageHeader } from "@/components/ui/misc";
 import { StudentForm, type StudentValues } from "../../student-form";
 import { updateStudentAction } from "../../actions";
 import { masterOptions, studentExtraFields, studentExtraValues } from "@/lib/masters";
+import { requirePage } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Edit student" };
 
 export default async function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("students", "edit");
   const { id } = await params;
   const s = await queryOne<StudentValues>(
     `SELECT s.id, s.full_name, s.reg_no, s.gender, s.dob, s.course, s.department, s.year_of_study, s.mobile, s.email, s.address,

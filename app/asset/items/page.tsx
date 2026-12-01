@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Boxes, PackagePlus, Search } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { ASSET_STATUS, LOCATION_SQL, locationOptions, parseLoc } from "@/lib/assets";
 import { masterLabels } from "@/lib/masters";
@@ -14,13 +14,15 @@ import { Select } from "@/components/ui/form";
 import { Pagination } from "@/components/ui/pagination";
 import { LocationSelect } from "@/components/assets/location-select";
 import { RegisterTable, type RegisterRow } from "./register-table";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Asset register" };
 
 type Sp = { q?: string; type?: string; category?: string; loc?: string; status?: string; page?: string };
 
 export default async function AssetRegister({ searchParams }: { searchParams: Promise<Sp> }) {
-  await requireRole("asset", "admin");
+  await requirePage("assets");
+  const may = await perms("assets");
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const where: string[] = [];
@@ -83,9 +85,11 @@ export default async function AssetRegister({ searchParams }: { searchParams: Pr
         title="Asset register"
         description="Every asset with its own number and where it is. Tick some to move them or print their labels."
         actions={
-          <LinkButton href="/asset/new">
-            <PackagePlus className="size-4" /> Add assets
-          </LinkButton>
+          may.add && (
+            <LinkButton href="/asset/new">
+              <PackagePlus className="size-4" /> Add assets
+            </LinkButton>
+          )
         }
       />
       <Card className="overflow-hidden">
@@ -135,9 +139,9 @@ export default async function AssetRegister({ searchParams }: { searchParams: Pr
           <button className="h-11 rounded-xl bg-ink-900 px-5 text-sm font-semibold text-white transition hover:bg-ink-800">Filter</button>
         </form>
         {rows.length === 0 ? (
-          <EmptyState icon={<Boxes className="size-6" />} title="No assets match" description="Try clearing a filter, or add new assets." action={<LinkButton href="/asset/new">Add assets</LinkButton>} />
+          <EmptyState icon={<Boxes className="size-6" />} title="No assets match" description="Try clearing a filter, or add new assets." action={may.add && <LinkButton href="/asset/new">Add assets</LinkButton>} />
         ) : (
-          <RegisterTable rows={rows} locations={locations} />
+          <RegisterTable rows={rows} locations={locations} canMove={may.edit} />
         )}
         <Pagination {...paged} path="/asset/items" params={sp} noun={["asset", "assets"]} />
       </Card>

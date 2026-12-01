@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { requireAction, requireAnyAction } from "@/lib/rbac";
 import { execute, queryOne } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/hostel";
@@ -79,7 +80,7 @@ export async function extendLeaveAction(_prev: FormState, form: FormData): Promi
 // ---------- Admin ----------
 
 export async function decideLeaveAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("leave", "edit");
   const approve = str(form, "decision") === "approve";
   const note = str(form, "note").slice(0, 255);
   if (!approve && note.length < 3) return { errors: { note: "Tell the student why it's rejected." } };
@@ -87,7 +88,7 @@ export async function decideLeaveAction(_prev: FormState, form: FormData): Promi
 }
 
 export async function decideExtensionAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("leave", "edit");
   await decideExtension(Number(str(form, "id")), str(form, "decision") === "approve", session.uid).catch((e) => {
     if (!(e instanceof DomainError)) throw e;
   });
@@ -97,13 +98,13 @@ export async function decideExtensionAction(form: FormData) {
 // ---------- Warden / admin: movement ----------
 
 export async function checkOutAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("warden", "admin", "staff");
+  const session = await requireAction("leave", "add");
   const leaveId = Number(str(form, "leave_id")) || null;
   return run(() => checkOut(Number(str(form, "student_id")), leaveId, str(form, "note").slice(0, 255), session.uid), "Checked out. Parent informed.");
 }
 
 export async function checkInAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("warden", "admin", "staff");
+  const session = await requireAction("leave", "add");
   return run(() => checkIn(Number(str(form, "student_id")), str(form, "note").slice(0, 255), session.uid), "Checked in. Parent informed.");
 }
 
@@ -125,19 +126,19 @@ export async function acknowledgeLeaveAction(form: FormData) {
 // ---------- Notifications ----------
 
 export async function markWhatsappSentAction(id: number) {
-  const session = await requireRole("admin", "warden", "staff");
+  const session = await requireAnyAction(["whatsapp", "edit"], ["notifications", "edit"]);
   await execute("UPDATE notifications SET status = 'sent', sent_at = NOW(), sent_by = ? WHERE id = ? AND channel = 'whatsapp' AND status = 'manual'", [session.uid, id]);
   revalidatePath("/", "layout");
 }
 
 export async function skipWhatsappAction(form: FormData) {
-  const session = await requireRole("admin", "warden", "staff");
+  const session = await requireAnyAction(["whatsapp", "edit"], ["notifications", "edit"]);
   await execute("UPDATE notifications SET status = 'skipped', error = 'Dismissed by staff', sent_by = ? WHERE id = ? AND channel = 'whatsapp' AND status = 'manual'", [session.uid, Number(str(form, "id"))]);
   revalidatePath("/", "layout");
 }
 
 export async function retryNotificationAction(form: FormData) {
-  await requireRole("admin");
+  await requireAction("notifications", "edit");
   await execute("UPDATE notifications SET status = 'queued', attempts = 0, error = NULL WHERE id = ? AND status IN ('failed','skipped') AND channel <> 'inapp'", [Number(str(form, "id"))]);
   await processQueue();
   revalidatePath("/admin/notifications");
@@ -151,7 +152,7 @@ export async function markAllReadAction() {
 
 /** Search current residents who are in the hostel (for unplanned exits). */
 export async function searchResidentsAction(q: string) {
-  await requireRole("warden", "admin", "staff");
+  await requireAnyAction(["leave", "view"], ["students", "view"]);
   const like = `%${q.trim().slice(0, 40)}%`;
   const { query } = await import("@/lib/db");
   return query<{ id: number; full_name: string; reg_no: string; room_number: string | null }>(

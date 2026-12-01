@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { HardHat, Mail, Phone, Trash2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { masterLabels, masterOptions } from "@/lib/masters";
 import { paginateArray } from "@/lib/paging";
@@ -13,11 +13,13 @@ import { ConfirmButton } from "@/components/ui/confirm";
 import { Pagination } from "@/components/ui/pagination";
 import { deleteTechnicianAction } from "@/app/complaint-actions";
 import { TechnicianButton, type TechRow } from "./technician-forms";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Technicians" };
 
 export default async function TechniciansPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  await requireRole("admin");
+  await requirePage("complaints");
+  const may = await perms("complaints");
   const [rows, trades, labels] = await Promise.all([
     query<TechRow & { open: number; total: number }>(
       `SELECT t.id, t.name, t.trade, t.email, t.phone, t.is_active,
@@ -37,7 +39,7 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
         title="Technicians"
         description="Electricians, plumbers and others that wardens forward complaints to. Trades come from the complaint categories in Masters."
         crumbs={[{ label: "Complaints", href: "/admin/complaints" }, { label: "Technicians" }]}
-        actions={<TechnicianButton trades={tradeOptions} />}
+        actions={may.add && <TechnicianButton trades={tradeOptions} />}
       />
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
@@ -84,8 +86,8 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
                     <Td className="num text-muted">{t.total}</Td>
                     <Td className="text-right">
                       <span className="inline-flex items-center gap-1">
-                        <TechnicianButton tech={t} trades={tradeOptions} />
-                        <ConfirmButton
+                        {may.edit && <TechnicianButton tech={t} trades={tradeOptions} />}
+                        {may.delete && <ConfirmButton
                           action={deleteTechnicianAction}
                           fields={{ id: t.id }}
                           title={`Remove ${t.name}?`}
@@ -95,7 +97,7 @@ export default async function TechniciansPage({ searchParams }: { searchParams: 
                           className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-rose-50 hover:text-rose-600"
                         >
                           <Trash2 className="size-4" />
-                        </ConfirmButton>
+                        </ConfirmButton>}
                       </span>
                     </Td>
                   </tr>

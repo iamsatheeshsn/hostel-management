@@ -78,12 +78,12 @@ export function NewCategoryButton({ groups }: { groups: string[] }) {
   );
 }
 
-export function CategorySettings({ cat, groups }: { cat: Cat; groups: string[] }) {
+export function CategorySettings({ cat, groups, canEdit = true, canDelete = true }: { cat: Cat; groups: string[]; canEdit?: boolean; canDelete?: boolean }) {
   const [state, action] = useActionState(updateCategoryAction, null);
   const [delState, delAction] = useActionState(deleteCategoryAction, null);
   return (
     <div className="space-y-4 p-5">
-      <form action={action} className="space-y-4">
+      {canEdit && <form action={action} className="space-y-4">
         <input type="hidden" name="code" value={cat.type} />
         <FormAlert state={state} />
         {cat.isSystem ? (
@@ -107,8 +107,9 @@ export function CategorySettings({ cat, groups }: { cat: Cat; groups: string[] }
             <Settings2 className="size-4" /> Save list settings
           </SubmitButton>
         </div>
-      </form>
-      {!cat.isSystem && (
+      </form>}
+      {!canEdit && <p className="text-sm text-muted">{cat.description || "No description."}</p>}
+      {!cat.isSystem && canDelete && (
         <div className="border-t border-line pt-4">
           {delState?.message && <ErrorText className="mb-2">{delState.message}</ErrorText>}
           <ConfirmButton

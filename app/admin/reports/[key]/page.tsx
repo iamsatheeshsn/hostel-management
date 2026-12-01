@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileSpreadsheet } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { getSettings } from "@/lib/settings";
 import { reportByKey, reportColumns, totals, validRange, type ColType } from "@/lib/reports";
 import { addDays, localDate } from "@/lib/meals";
@@ -40,7 +40,7 @@ function fmt(v: unknown, type?: ColType) {
 const numeric = (t?: ColType) => !!t && !["text", "date", "datetime"].includes(t);
 
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ from?: string; to?: string }> }) {
-  await requireRole("admin");
+  await requirePage("reports");
   const def = reportByKey((await params).key);
   if (!def) notFound();
   const sp = await searchParams;

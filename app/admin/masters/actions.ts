@@ -2,13 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { DomainError } from "@/lib/hostel";
 import { createCategory, deleteCategory, deleteMaster, getCategory, saveMaster, updateCategory, type CategoryInput } from "@/lib/masters";
 import { str, type FormState } from "@/lib/utils";
 
 export async function saveMasterAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("masters", Number(form.get("id")) ? "edit" : "add");
   const type = str(form, "type");
   if (!(await getCategory(type))) return { message: "Unknown list." };
   const id = Number(str(form, "id")) || undefined;
@@ -23,7 +23,7 @@ export async function saveMasterAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function deleteMasterAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("masters", "delete");
   const type = str(form, "type");
   if (!(await getCategory(type))) return { message: "Unknown list." };
   try {
@@ -49,7 +49,7 @@ function readCategory(form: FormData): CategoryInput {
 }
 
 export async function createCategoryAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("masters", "add");
   let code: string;
   try {
     code = await createCategory(readCategory(form), session.uid);
@@ -62,7 +62,7 @@ export async function createCategoryAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function updateCategoryAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("masters", "edit");
   try {
     await updateCategory(str(form, "code"), readCategory(form), session.uid);
   } catch (e) {
@@ -74,7 +74,7 @@ export async function updateCategoryAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function deleteCategoryAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("masters", "delete");
   try {
     await deleteCategory(str(form, "code"), session.uid);
   } catch (e) {

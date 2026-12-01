@@ -2,8 +2,8 @@
 
 import { userPhotoUrl } from "@/components/student-photo";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import {
   BarChart3,
   BedDouble,
@@ -38,9 +38,10 @@ import {
   X,
 } from "lucide-react";
 import type { Role } from "@/lib/session";
+import { allows, deniedMessage, type Access, type Act, type ModuleKey } from "@/lib/rbac-catalog";
 import { cn, initials } from "@/lib/utils";
 
-type Item = { label: string; href?: string; icon: React.ComponentType<{ className?: string }>; soon?: boolean };
+type Item = { label: string; href?: string; icon: React.ComponentType<{ className?: string }>; soon?: boolean; /** Shown only when the role has this permission */ module?: ModuleKey; act?: Act };
 type Group = { title?: string; items: Item[] };
 
 const NAV: Record<Role, Group[]> = {
@@ -49,45 +50,45 @@ const NAV: Record<Role, Group[]> = {
     {
       title: "Residents",
       items: [
-        { label: "Students", href: "/admin/students", icon: Users },
-        { label: "Rooms & Allocation", href: "/admin/rooms", icon: BedDouble },
-        { label: "Leave & Movement", href: "/admin/leave", icon: DoorOpen },
-        { label: "Complaints", href: "/admin/complaints", icon: Wrench },
+        { label: "Students", href: "/admin/students", icon: Users, module: "students" },
+        { label: "Rooms & Allocation", href: "/admin/rooms", icon: BedDouble, module: "rooms" },
+        { label: "Leave & Movement", href: "/admin/leave", icon: DoorOpen, module: "leave" },
+        { label: "Complaints", href: "/admin/complaints", icon: Wrench, module: "complaints" },
       ],
     },
     {
       title: "Food",
       items: [
-        { label: "Night Headcount", href: "/admin/headcount", icon: MoonStar },
-        { label: "Meals", href: "/admin/meals", icon: UtensilsCrossed },
-        { label: "Inventory", href: "/canteen/inventory", icon: Package },
-        { label: "Food Waste", href: "/canteen/waste", icon: Scale },
+        { label: "Night Headcount", href: "/admin/headcount", icon: MoonStar, module: "headcount" },
+        { label: "Meals", href: "/admin/meals", icon: UtensilsCrossed, module: "meals" },
+        { label: "Inventory", href: "/canteen/inventory", icon: Package, module: "inventory" },
+        { label: "Food Waste", href: "/canteen/waste", icon: Scale, module: "waste" },
       ],
     },
     {
       title: "Administration",
       items: [
-        { label: "Hostel Setup", href: "/admin/hostel", icon: Building2 },
-        { label: "Assets", href: "/asset", icon: Boxes },
-        { label: "Staff & Users", href: "/admin/users", icon: ShieldCheck },
-        { label: "Notifications", href: "/admin/notifications", icon: Bell },
-        { label: "Reports", href: "/admin/reports", icon: BarChart3 },
-        { label: "Masters", href: "/admin/masters", icon: ListChecks },
-        { label: "Activity Log", href: "/admin/audit", icon: History },
-        { label: "Backups", href: "/admin/backups", icon: DatabaseBackup },
-        { label: "Settings", href: "/admin/settings", icon: Settings },
+        { label: "Hostel Setup", href: "/admin/hostel", icon: Building2, module: "hostel" },
+        { label: "Assets", href: "/asset", icon: Boxes, module: "assets" },
+        { label: "Staff & Users", href: "/admin/users", icon: ShieldCheck, module: "users" },
+        { label: "Notifications", href: "/admin/notifications", icon: Bell, module: "notifications" },
+        { label: "Reports", href: "/admin/reports", icon: BarChart3, module: "reports" },
+        { label: "Masters", href: "/admin/masters", icon: ListChecks, module: "masters" },
+        { label: "Activity Log", href: "/admin/audit", icon: History, module: "audit" },
+        { label: "Backups", href: "/admin/backups", icon: DatabaseBackup, module: "backups" },
+        { label: "Settings", href: "/admin/settings", icon: Settings, module: "settings" },
       ],
     },
   ],
   warden: [
-    { items: [{ label: "Night Round", href: "/warden", icon: MoonStar }] },
+    { items: [{ label: "Night Round", href: "/warden", icon: MoonStar, module: "headcount" }] },
     {
       title: "Duties",
       items: [
 
-        { label: "Check-out / Check-in", href: "/warden/movement", icon: DoorOpen },
-        { label: "Complaints", href: "/warden/complaints", icon: Wrench },
-        { label: "WhatsApp to send", href: "/warden/whatsapp", icon: MessageCircle },
+        { label: "Check-out / Check-in", href: "/warden/movement", icon: DoorOpen, module: "leave" },
+        { label: "Complaints", href: "/warden/complaints", icon: Wrench, module: "complaints" },
+        { label: "WhatsApp to send", href: "/warden/whatsapp", icon: MessageCircle, module: "whatsapp" },
         { label: "Alerts", href: "/warden/alerts", icon: Bell },
       ],
     },
@@ -97,42 +98,42 @@ const NAV: Record<Role, Group[]> = {
     {
       title: "Canteen",
       items: [
-        { label: "Meal Scanner", href: "/canteen/scan", icon: QrCode },
-        { label: "Inventory", href: "/canteen/inventory", icon: Package },
-        { label: "Food Waste", href: "/canteen/waste", icon: Scale },
-        { label: "Weekly Menu", href: "/canteen/menu", icon: UtensilsCrossed },
+        { label: "Meal Scanner", href: "/canteen/scan", icon: QrCode, module: "scanner" },
+        { label: "Inventory", href: "/canteen/inventory", icon: Package, module: "inventory" },
+        { label: "Food Waste", href: "/canteen/waste", icon: Scale, module: "waste" },
+        { label: "Weekly Menu", href: "/canteen/menu", icon: UtensilsCrossed, module: "meals" },
       ],
     },
   ],
   staff: [
-    { items: [{ label: "Gate: In / Out", href: "/staff", icon: DoorOpen }] },
+    { items: [{ label: "Gate: In / Out", href: "/staff", icon: DoorOpen, module: "leave" }] },
     {
       title: "Hostel",
       items: [
-        { label: "Students", href: "/staff/students", icon: Users },
-        { label: "Rooms", href: "/staff/rooms", icon: BedDouble },
+        { label: "Students", href: "/staff/students", icon: Users, module: "students" },
+        { label: "Rooms", href: "/staff/rooms", icon: BedDouble, module: "rooms" },
       ],
     },
     {
       title: "Parents",
       items: [
-        { label: "WhatsApp to send", href: "/staff/whatsapp", icon: MessageCircle },
+        { label: "WhatsApp to send", href: "/staff/whatsapp", icon: MessageCircle, module: "whatsapp" },
         { label: "Alerts", href: "/staff/alerts", icon: Bell },
       ],
     },
   ],
   asset: [
-    { items: [{ label: "Dashboard", href: "/asset", icon: LayoutDashboard }] },
+    { items: [{ label: "Dashboard", href: "/asset", icon: LayoutDashboard, module: "assets" }] },
     {
       title: "Assets",
       items: [
-        { label: "Asset register", href: "/asset/items", icon: Boxes },
-        { label: "Add assets", href: "/asset/new", icon: PackagePlus },
-        { label: "Locations", href: "/asset/locations", icon: MapPin },
-        { label: "Print labels", href: "/asset/labels", icon: Tags },
+        { label: "Asset register", href: "/asset/items", icon: Boxes, module: "assets" },
+        { label: "Add assets", href: "/asset/new", icon: PackagePlus, module: "assets", act: "add" },
+        { label: "Locations", href: "/asset/locations", icon: MapPin, module: "assets" },
+        { label: "Print labels", href: "/asset/labels", icon: Tags, module: "assets" },
       ],
     },
-    { title: "Setup", items: [{ label: "Types & places", href: "/asset/setup", icon: Settings2 }] },
+    { title: "Setup", items: [{ label: "Types & places", href: "/asset/setup", icon: Settings2, module: "assets", act: "edit" }] },
   ],
   parent: [
     { items: [{ label: "Home", href: "/parent", icon: Home }] },
@@ -210,9 +211,13 @@ function Brand({ college, role }: { college: string; role: Role }) {
   );
 }
 
-function Sidebar({ role, college, onNavigate }: { role: Role; college: string; onNavigate?: () => void }) {
+function Sidebar({ role, college, access, onNavigate }: { role: Role; college: string; access?: Access | null; onNavigate?: () => void }) {
   const pathname = usePathname();
   let n = 0;
+  // Staff roles see only the screens their permissions allow
+  const groups = NAV[role]
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.module || !access || allows(access, i.module, i.act ?? "view")) }))
+    .filter((g) => g.items.length);
   return (
     <div className="sidebar-mesh relative flex h-full flex-col overflow-clip px-3 py-5">
       <div className="dots pointer-events-none absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent_45%)]" aria-hidden />
@@ -220,7 +225,7 @@ function Sidebar({ role, college, onNavigate }: { role: Role; college: string; o
         <Brand college={college} role={role} />
       </div>
       <nav className="relative mt-6 flex-1 space-y-5 overflow-y-auto pr-1">
-        {NAV[role].map((group, gi) => (
+        {groups.map((group, gi) => (
           <div key={gi}>
             {group.title && <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">{group.title}</p>}
             <ul className="space-y-1">
@@ -267,6 +272,34 @@ function Sidebar({ role, college, onNavigate }: { role: Role; college: string; o
   );
 }
 
+/** Shown after someone tried a screen or change their role doesn't allow (the server adds ?denied=…). */
+function DeniedNotice() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const message = deniedMessage(params.get("denied"));
+  if (!message) return null;
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete("denied");
+    router.replace(pathname + (next.size ? `?${next}` : ""), { scroll: false });
+  };
+  return (
+    <div role="alert" className="mb-6 flex animate-fade-up items-start gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4 shadow-sm">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700">
+        <ShieldCheck className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-amber-900">Not allowed for your role</p>
+        <p className="mt-0.5 text-sm text-amber-800/90">{message}</p>
+      </div>
+      <button onClick={close} className="grid size-8 place-items-center rounded-lg text-amber-700 hover:bg-amber-100" aria-label="Dismiss">
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 export function ShellFrame({
   role,
   userName,
@@ -276,9 +309,12 @@ export function ShellFrame({
   alertsHref,
   userId,
   photoV,
+  access,
   children,
 }: {
   role: Role;
+  /** The role's permissions (staff portals only) */
+  access?: Access | null;
   userName: string;
   /** Signed-in user's id and photo version, for the photo in the top bar. */
   userId?: number;
@@ -306,14 +342,14 @@ export function ShellFrame({
       <div className="portal-glow pointer-events-none absolute inset-x-0 top-0 h-[420px] print:hidden" aria-hidden />
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] lg:block print:!hidden">
-        <Sidebar role={role} college={college} />
+        <Sidebar role={role} college={college} access={access} />
       </aside>
 
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-[288px] animate-fade-up shadow-pop">
-            <Sidebar role={role} college={college} onNavigate={() => setOpen(false)} />
+            <Sidebar role={role} college={college} access={access} onNavigate={() => setOpen(false)} />
             <button
               onClick={() => setOpen(false)}
               className="absolute right-3 top-5 grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10"
@@ -371,7 +407,7 @@ export function ShellFrame({
               )}
               <span className="hidden text-left leading-tight sm:block">
                 <span className="block text-sm font-semibold text-body">{userName}</span>
-                <span className="block text-[11px] font-semibold text-brand-600">{ROLE_NAME[role]}</span>
+                <span className="block text-[11px] font-semibold text-brand-600">{access?.roleName ?? ROLE_NAME[role]}</span>
               </span>
             </button>
             {menu && (
@@ -399,7 +435,12 @@ export function ShellFrame({
         </div>
       </header>
 
-      <main className="relative px-4 py-6 sm:px-6 lg:px-8 lg:py-8 2xl:px-10 print:max-w-none print:p-0">{children}</main>
+      <main className="relative px-4 py-6 sm:px-6 lg:px-8 lg:py-8 2xl:px-10 print:max-w-none print:p-0">
+        <Suspense>
+          <DeniedNotice />
+        </Suspense>
+        {children}
+      </main>
     </div>
   );
 }

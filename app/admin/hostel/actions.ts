@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, isDuplicate, queryOne, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { str, type FormState } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { str, type FormState } from "@/lib/utils";
 const floorName = (level: number) => (level === 0 ? "Ground Floor" : `Floor ${level}`);
 
 export async function createBlockAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("hostel", "add");
   const name = str(form, "name");
   const code = str(form, "code").toUpperCase();
   const gender = str(form, "gender");
@@ -42,7 +42,7 @@ export async function createBlockAction(_prev: FormState, form: FormData): Promi
 }
 
 export async function updateBlockAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("hostel", "edit");
   const id = Number(str(form, "id"));
   const name = str(form, "name");
   const gender = str(form, "gender");
@@ -65,7 +65,7 @@ export async function updateBlockAction(_prev: FormState, form: FormData): Promi
 }
 
 export async function addFloorAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("hostel", "add");
   const blockId = Number(str(form, "block_id"));
   const next = await queryOne<{ level: number }>("SELECT COALESCE(MAX(level) + 1, 0) AS level FROM floors WHERE block_id = ?", [blockId]);
   const level = next?.level ?? 0;
@@ -75,7 +75,7 @@ export async function addFloorAction(form: FormData) {
 }
 
 export async function addRoomsAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("hostel", "add");
   const blockId = Number(str(form, "block_id"));
   const floorId = Number(str(form, "floor_id"));
   const prefix = str(form, "prefix").toUpperCase();

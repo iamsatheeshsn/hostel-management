@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { MasterValue } from "@/lib/masters";
 import { deleteMasterAction, saveMasterAction } from "../actions";
 
-function Row({ type, v, singular }: { type: string; v: MasterValue; singular: string }) {
+function Row({ type, v, singular, can }: { type: string; v: MasterValue; singular: string; can: Can }) {
   const [save, saveAction] = useActionState(saveMasterAction, null);
   const [del, delAction] = useActionState(deleteMasterAction, null);
   const [label, setLabel] = useState(v.label);
@@ -20,6 +20,7 @@ function Row({ type, v, singular }: { type: string; v: MasterValue; singular: st
   return (
     <li className={cn("px-5 py-3", !v.is_active && "bg-canvas/50")}>
       <form action={saveAction} className="grid grid-cols-[1fr_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_64px_108px_96px_6.5rem]">
+        <fieldset disabled={!can.edit} className="contents">
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="id" value={v.id} />
         <Input name="label" value={label} onChange={(e) => setLabel(e.target.value)} aria-label={`${singular} name`} className={cn("h-10", !active && "text-muted")} />
@@ -28,6 +29,7 @@ function Row({ type, v, singular }: { type: string; v: MasterValue; singular: st
           <input type="checkbox" name="is_active" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-brand-600" />
           <span className={active ? "font-medium text-brand-700" : "text-muted"}>{active ? "In use" : "Switched off"}</span>
         </label>
+        </fieldset>
         <span className="hidden text-xs text-muted sm:block">{v.used ? `${v.used} record${v.used > 1 ? "s" : ""}` : "Not used yet"}</span>
         <div className="flex items-center justify-end gap-1">
           {dirty ? (
@@ -37,7 +39,7 @@ function Row({ type, v, singular }: { type: string; v: MasterValue; singular: st
           ) : save?.ok ? (
             <span className="px-2 text-xs font-semibold text-brand-700">Saved</span>
           ) : null}
-          <ConfirmButton
+          {can.del && <ConfirmButton
             action={delAction}
             fields={{ type, id: v.id }}
             title={`Delete "${v.label}"?`}
@@ -47,7 +49,7 @@ function Row({ type, v, singular }: { type: string; v: MasterValue; singular: st
             label={v.used ? "In use: switch it off instead" : `Delete ${v.label}`}
           >
             <Trash2 className="size-4" />
-          </ConfirmButton>
+          </ConfirmButton>}
         </div>
       </form>
       {msg && <ErrorText className="mt-1.5">{msg}</ErrorText>}
@@ -76,11 +78,13 @@ function AddRow({ type, singular, example, nextSort }: { type: string; singular:
   );
 }
 
-export function MasterEditor({ type, values, singular, example }: { type: string; values: MasterValue[]; singular: string; example: string }) {
+type Can = { add: boolean; edit: boolean; del: boolean };
+
+export function MasterEditor({ type, values, singular, example, can = { add: true, edit: true, del: true } }: { type: string; values: MasterValue[]; singular: string; example: string; can?: Can }) {
   const nextSort = values.reduce((m, v) => Math.max(m, v.sort_order), 0) + 1;
   return (
     <div>
-      <AddRow type={type} singular={singular} example={example} nextSort={nextSort} />
+      {can.add && <AddRow type={type} singular={singular} example={example} nextSort={nextSort} />}
       <div className="hidden grid-cols-[minmax(0,1fr)_64px_108px_96px_6.5rem] gap-3 border-b border-line bg-canvas/60 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted sm:grid">
         <span>Name</span>
         <span>Order</span>
@@ -89,11 +93,11 @@ export function MasterEditor({ type, values, singular, example }: { type: string
         <span />
       </div>
       {values.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-muted">Nothing here yet. Add the first {singular} above.</p>
+        <p className="px-5 py-8 text-center text-sm text-muted">Nothing here yet.{can.add ? ` Add the first ${singular} above.` : ""}</p>
       ) : (
         <ul className="divide-y divide-line">
           {values.map((v) => (
-            <Row key={`${v.id}-${v.label}-${v.sort_order}-${v.is_active}`} type={type} v={v} singular={singular} />
+            <Row key={`${v.id}-${v.label}-${v.sort_order}-${v.is_active}`} type={type} v={v} singular={singular} can={can} />
           ))}
         </ul>
       )}

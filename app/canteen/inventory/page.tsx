@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, IndianRupee, Package, Search, ShieldCheck } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { queryOne } from "@/lib/db";
 import { categories, money, qty, stockLevels, stockStatus } from "@/lib/inventory";
 import { localDate } from "@/lib/meals";
@@ -14,6 +14,7 @@ import { InventoryHeader } from "./inventory-tabs";
 import { AdjustButton } from "./stock-forms";
 import { paginateArray } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Inventory" };
 
@@ -24,7 +25,8 @@ function daysAgo(d: string | null) {
 }
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string; low?: string; page?: string }> }) {
-  await requireRole("canteen", "admin");
+  await requirePage("inventory");
+  const may = await perms("inventory");
   const sp = await searchParams;
   const catId = Number(sp.cat) || undefined;
   const q = (sp.q ?? "").trim();
@@ -148,7 +150,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       )}
                     </Td>
                     <Td className="text-right">
-                      <AdjustButton item={{ id: r.id, name: r.name, unit: r.unit, stock: Number(r.stock) }} />
+                      {may.edit && <AdjustButton item={{ id: r.id, name: r.name, unit: r.unit, stock: Number(r.stock) }} />}
                     </Td>
                   </tr>
                 );

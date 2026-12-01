@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { isDuplicate } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { checkStudentMasters, insertStudent, studentSchema } from "@/lib/student-core";
@@ -11,7 +11,7 @@ import { previewImport, type PreviewRow } from "@/lib/student-import";
 export type ImportState = { rows?: PreviewRow[]; error?: string; imported?: number; failed?: { row: number; message: string }[] } | null;
 
 export async function previewImportAction(_prev: ImportState, form: FormData): Promise<ImportState> {
-  await requireRole("admin");
+  await requireAction("students", "add");
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose the filled-in Excel file." };
   if (file.size > 5 * 1024 * 1024) return { error: "The file is larger than 5 MB." };
@@ -19,7 +19,7 @@ export async function previewImportAction(_prev: ImportState, form: FormData): P
 }
 
 export async function runImportAction(_prev: ImportState, form: FormData): Promise<ImportState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "add");
   let rows: PreviewRow[] = [];
   try {
     rows = JSON.parse(String(form.get("rows") ?? "[]"));

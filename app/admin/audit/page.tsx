@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { History } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { cn, formatDate } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
@@ -71,7 +71,7 @@ function detailText(raw: string | null) {
 }
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ entity?: string; user?: string; page?: string }> }) {
-  await requireRole("admin");
+  await requirePage("audit");
   const sp = await searchParams;
   const where: string[] = [];
   const params: (string | number)[] = [];

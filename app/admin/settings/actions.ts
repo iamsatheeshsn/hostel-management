@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMeals } from "@/lib/meals";
@@ -10,7 +10,7 @@ import { str, type FormState } from "@/lib/utils";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function saveSettingsAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("settings", "edit");
   const college = str(form, "college_name");
   const cutoff = str(form, "headcount_cutoff");
   const premark = form.get("student_premark") === "on" ? "1" : "0";

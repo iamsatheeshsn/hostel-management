@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { addDays, getMeals, localDate, mealEnded } from "@/lib/meals";
 import { menuFor } from "@/lib/waste";
@@ -13,7 +13,7 @@ import { masterOptions } from "@/lib/masters";
 export const metadata: Metadata = { title: "Food prepared & waste" };
 
 export default async function WasteEntryPage({ searchParams }: { searchParams: Promise<{ date?: string; meal?: string }> }) {
-  await requireRole("canteen", "admin");
+  await requirePage("waste", "add");
   const sp = await searchParams;
   const today = localDate();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") && sp.date! <= today ? sp.date! : today;

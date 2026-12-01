@@ -36,6 +36,30 @@ export const EVENT_LABEL: Record<string, string> = {
 
 type Recipient = { type: "parent" | "student" | "admin" | "warden" | "staff"; userId: number | null; email: string | null; whatsapp: string | null; link?: string };
 
+/** The screen an alert opens, so it reaches only people whose role may open that screen. */
+function alertModule(link: string | undefined): string | null {
+  if (!link) return null;
+  if (/^\/(admin|warden)\/complaints/.test(link)) return "complaints";
+  if (/^\/(admin\/leave|warden\/movement|staff)/.test(link)) return "leave";
+  if (/^\/admin\/meals/.test(link)) return "meals";
+  if (/^\/admin\/students/.test(link)) return "students";
+  if (/^\/canteen\/inventory/.test(link)) return "inventory";
+  return null;
+}
+
+/**
+ * Role check for in-app alerts (RBAC): the built-in Administrator gets every office alert; anyone else
+ * only when their role (custom, or the built-in role of their portal) can view the alert's screen.
+ * The module name is passed as a query parameter when there is one.
+ */
+const ROLE_SEES = (module: string | null) =>
+  !module
+    ? "u.role_id IS NULL" // alerts without a screen go to the built-in roles, as before
+    : `((u.role = 'admin' AND u.role_id IS NULL) OR EXISTS (
+     SELECT 1 FROM role_permissions rp
+      WHERE rp.role_id = COALESCE(u.role_id, (SELECT r.id FROM roles r WHERE r.system_key = u.role))
+        AND rp.can_view = 1 AND rp.module = ?))`;
+
 async function recipients(input: NotifyInput): Promise<Recipient[]> {
   const out: Recipient[] = [];
   if (input.studentId && input.toParent) {
@@ -51,25 +75,28 @@ async function recipients(input: NotifyInput): Promise<Recipient[]> {
     if (s) out.push({ type: "student", userId: s.user_id, email: null, whatsapp: null, link: input.links?.student });
   }
   if (input.toAdmins) {
-    const admins = await query<{ id: number }>("SELECT id FROM users WHERE role = 'admin' AND status = 'active'");
+    const m = alertModule(input.links?.staff);
+    const admins = await query<{ id: number }>(`SELECT u.id FROM users u WHERE u.role = 'admin' AND u.status = 'active' AND ${ROLE_SEES(m)}`, m ? [m] : []);
     admins.forEach((a) => out.push({ type: "admin", userId: a.id, email: null, whatsapp: null, link: input.links?.staff }));
   }
   if (input.toWardens) {
     // The warden of the student's block, or every warden if none is assigned
+    const wm = alertModule(input.links?.staff?.replace(/^\/admin\/complaints/, "/warden/complaints"));
+    const wardenModule = wm ? [wm] : [];
     const wardens = input.studentId
       ? await query<{ id: number }>(
-          `SELECT u.id FROM users u WHERE u.role = 'warden' AND u.status = 'active' AND (
+          `SELECT u.id FROM users u WHERE u.role = 'warden' AND u.status = 'active' AND ${ROLE_SEES(alertModule(input.links?.staff?.replace(/^\/admin\/complaints/, "/warden/complaints")))} AND (
              u.id IN (SELECT b.warden_user_id FROM room_allocations ra JOIN rooms r ON r.id = ra.room_id JOIN blocks b ON b.id = r.block_id
                        WHERE ra.student_id = ? AND ra.end_date IS NULL)
              OR NOT EXISTS (SELECT 1 FROM room_allocations ra JOIN rooms r ON r.id = ra.room_id JOIN blocks b ON b.id = r.block_id
                              WHERE ra.student_id = ? AND ra.end_date IS NULL AND b.warden_user_id IS NOT NULL))`,
-          [input.studentId, input.studentId]
+          [...wardenModule, input.studentId, input.studentId]
         )
-      : await query<{ id: number }>("SELECT id FROM users WHERE role = 'warden' AND status = 'active'");
+      : await query<{ id: number }>(`SELECT u.id FROM users u WHERE u.role = 'warden' AND u.status = 'active' AND ${ROLE_SEES(alertModule(input.links?.staff?.replace(/^\/admin\/complaints/, "/warden/complaints")))}`, wardenModule);
     wardens.forEach((w) => out.push({ type: "warden", userId: w.id, email: null, whatsapp: null, link: input.links?.staff?.replace(/^\/admin\/complaints/, "/warden/complaints") }));
   }
   if (input.toStaff) {
-    const staff = await query<{ id: number }>("SELECT id FROM users WHERE role = 'staff' AND status = 'active'");
+    const staff = await query<{ id: number }>(`SELECT u.id FROM users u WHERE u.role = 'staff' AND u.status = 'active' AND ${ROLE_SEES("leave")}`, ["leave"]);
     staff.forEach((u) => out.push({ type: "staff", userId: u.id, email: null, whatsapp: null, link: "/staff" }));
   }
   return out;

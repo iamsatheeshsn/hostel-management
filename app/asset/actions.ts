@@ -1,14 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, isDuplicate, queryOne } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { addAssets, AssetError, moveAssets, parseLoc, setAssetStatus } from "@/lib/assets";
 import { isValidMaster } from "@/lib/masters";
 import { str, type FormState } from "@/lib/utils";
 
-const who = () => requireRole("asset", "admin");
 const done = () => revalidatePath("/asset", "layout");
 const num = (v: string) => (v === "" ? null : Number(v));
 const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -30,7 +29,7 @@ function details(form: FormData, errors: Record<string, string>) {
 
 /** Adds one or many assets; a new asset type can be created on the way. */
 export async function addAssetsAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "add");
   const errors: Record<string, string> = {};
   const values = Object.fromEntries([...form.keys()].map((k) => [k, str(form, k)]));
   let typeId = Number(str(form, "type_id")) || 0;
@@ -72,7 +71,7 @@ export async function addAssetsAction(_prev: FormState, form: FormData): Promise
 }
 
 export async function moveAssetsAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "edit");
   const ids = str(form, "ids").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const loc = parseLoc(str(form, "loc"));
   if (!loc) return { errors: { loc: "Choose where to move them." } };
@@ -87,7 +86,7 @@ export async function moveAssetsAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function setStatusAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "edit");
   try {
     await setAssetStatus(Number(str(form, "id")), str(form, "status"), str(form, "note").slice(0, 255) || null, session.uid);
     done();
@@ -99,7 +98,7 @@ export async function setStatusAction(_prev: FormState, form: FormData): Promise
 }
 
 export async function updateAssetAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "edit");
   const id = Number(str(form, "id"));
   const errors: Record<string, string> = {};
   const d = details(form, errors);
@@ -119,7 +118,7 @@ export async function updateAssetAction(_prev: FormState, form: FormData): Promi
 
 // ---------- Setup ----------
 export async function saveTypeAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "edit");
   const id = Number(str(form, "id")) || 0;
   const name = str(form, "name");
   const category = str(form, "category");
@@ -148,7 +147,7 @@ export async function saveTypeAction(_prev: FormState, form: FormData): Promise<
 }
 
 export async function savePlaceAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await who();
+  const session = await requireAction("assets", "edit");
   const id = Number(str(form, "id")) || 0;
   const name = str(form, "name");
   const code = str(form, "code").toUpperCase();

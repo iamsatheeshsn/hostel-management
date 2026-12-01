@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Search, Users } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/misc";
 import { Badge, STUDENT_STATUS } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { StudentPhoto } from "@/components/student-photo";
 export const metadata: Metadata = { title: "Students" };
 
 export default async function StaffStudents({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  await requireRole("staff");
+  await requirePage("students");
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const like = `%${q}%`;

@@ -3,7 +3,7 @@ import { UserPhoto } from "@/components/student-photo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DoorOpen, Home, Mail, MessageCircle, Phone } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { fmtDT, LEAVE_SELECT, type LeaveRow } from "@/lib/leave";
 import { studentExtraLabels } from "@/lib/masters";
@@ -17,7 +17,7 @@ import { StudentPhoto } from "@/components/student-photo";
 export const metadata: Metadata = { title: "Student" };
 
 export default async function StaffStudent({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("staff");
+  await requirePage("students");
   const id = Number((await params).id);
   const s = await queryOne<{
     id: number;

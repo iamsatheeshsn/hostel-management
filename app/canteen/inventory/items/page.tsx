@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Phone, Store } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { categories, money, qty, stockLevels } from "@/lib/inventory";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -12,12 +12,14 @@ import { ItemButton, SupplierButton } from "./item-forms";
 import { masterOptions } from "@/lib/masters";
 import { paginateArray } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Items & suppliers" };
 
 export default async function ItemsPage({ searchParams }: { searchParams: Promise<{ items?: string; suppliers?: string }> }) {
   const sp = await searchParams;
-  await requireRole("canteen", "admin");
+  await requirePage("inventory");
+  const may = await perms("inventory");
   const [allItems, cats, units, allSuppliers] = await Promise.all([
     stockLevels({ activeOnly: false }),
     categories(true),
@@ -38,7 +40,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <InventoryHeader active="items" title="Items & suppliers" description="The list of things the canteen buys, their units and minimum levels, and the shops it buys from." />
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card className="overflow-hidden">
-          <CardHeader title="Items" description={`${items.filter((i) => i.is_active).length} active items`} action={<ItemButton categories={cats} units={units} />} />
+          <CardHeader title="Items" description={`${items.filter((i) => i.is_active).length} active items`} action={may.add && <ItemButton categories={cats} units={units} />} />
           {items.length === 0 ? (
             <EmptyState title="No items yet" description="Add the vegetables, fish, rice and other things the canteen buys." />
           ) : (
@@ -69,7 +71,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                     <Td className="text-right tabular-nums text-muted">{qty(i.min_stock)}</Td>
                     <Td className="text-right font-semibold tabular-nums">{qty(i.stock)}</Td>
                     <Td className="text-right">
-                      <ItemButton item={i} categories={cats} units={units} />
+                      {may.edit && <ItemButton item={i} categories={cats} units={units} />}
                     </Td>
                   </tr>
                 ))}
@@ -80,7 +82,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
         </Card>
 
         <Card className="h-fit overflow-hidden">
-          <CardHeader title="Suppliers" description="Shops and vendors" action={<SupplierButton />} />
+          <CardHeader title="Suppliers" description="Shops and vendors" action={may.add && <SupplierButton />} />
           {suppliers.length === 0 ? (
             <EmptyState icon={<Store className="size-6" />} title="No suppliers yet" />
           ) : (
@@ -105,7 +107,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                       {s.gstin ? ` · GST ${s.gstin}` : ""}
                     </p>
                   </div>
-                  <SupplierButton supplier={s} />
+                  {may.edit && <SupplierButton supplier={s} />}
                 </li>
               ))}
             </ul>

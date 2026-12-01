@@ -8,6 +8,8 @@ import { Field, FormAlert, Input, Select } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PhotoPicker } from "@/components/photo-field";
 import { createStaffAction, resetPasswordAction, type PasswordState } from "./actions";
+import { PORTAL_LABEL, PORTALS } from "@/lib/rbac-catalog";
+import type { RoleInfo } from "./role-ui";
 
 function PasswordReveal({ state }: { state: PasswordState }) {
   const [copied, setCopied] = useState(false);
@@ -34,7 +36,7 @@ function PasswordReveal({ state }: { state: PasswordState }) {
   );
 }
 
-export function NewStaffButton() {
+export function NewStaffButton({ roles, canGiveAdmin }: { roles: RoleInfo[]; canGiveAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
   return (
@@ -47,14 +49,14 @@ export function NewStaffButton() {
       >
         <UserPlus className="size-4" /> Add staff
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Add staff account" description="Wardens, canteen staff, hostel staff, asset managers and other admins.">
-        <NewStaffForm key={key} onDone={() => setOpen(false)} />
+      <Dialog open={open} onClose={() => setOpen(false)} title="Add staff account" description="The role decides where they sign in and what they can see and do.">
+        <NewStaffForm key={key} roles={roles} canGiveAdmin={canGiveAdmin} onDone={() => setOpen(false)} />
       </Dialog>
     </>
   );
 }
 
-function NewStaffForm({ onDone }: { onDone: () => void }) {
+function NewStaffForm({ roles, canGiveAdmin, onDone }: { roles: RoleInfo[]; canGiveAdmin: boolean; onDone: () => void }) {
   const [state, action] = useActionState(createStaffAction, null);
   const e = state?.errors ?? {};
   if (state?.password)
@@ -83,13 +85,20 @@ function NewStaffForm({ onDone }: { onDone: () => void }) {
       <Field label="Photo" hint="Optional. You can also add it later with the Photo button.">
         <PhotoPicker currentUrl={null} name="" inputLabel="Staff photo" size="md" />
       </Field>
-      <Field label="Role" htmlFor="s-role" required error={e.role}>
-        <Select id="s-role" name="role" defaultValue="warden">
-          <option value="warden">Warden</option>
-          <option value="canteen">Canteen staff</option>
-          <option value="staff">Hostel staff</option>
-          <option value="asset">Asset manager</option>
-          <option value="admin">Admin</option>
+      <Field label="Role" htmlFor="s-role" required error={e.role_id} hint="Set up roles and their permissions on the Roles & permissions tab.">
+        <Select id="s-role" name="role_id" defaultValue={state?.values?.role_id ?? String(roles.find((r) => r.system_key === "warden")?.id ?? "")}>
+          {PORTALS.map((p) => {
+            const list = roles.filter((r) => r.portal === p && (canGiveAdmin || r.system_key !== "admin"));
+            return list.length ? (
+              <optgroup key={p} label={PORTAL_LABEL[p]}>
+                {list.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null;
+          })}
         </Select>
       </Field>
       <div className="flex justify-end gap-2">

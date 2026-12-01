@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMeals } from "@/lib/meals";
@@ -12,7 +12,7 @@ import { today, type FormState } from "@/lib/utils";
 type Row = { dish: string; prepared: number | string; used: number | string; reason: string };
 
 export async function saveProductionAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("waste", "add");
   const date = String(form.get("prod_date") ?? "");
   const meal = String(form.get("meal_code") ?? "");
   const plate = String(form.get("plate_kg") ?? "").trim();
@@ -64,7 +64,7 @@ export async function saveProductionAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function saveMenuAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("meals", "edit");
   const meals = await getMeals();
   await transaction(async (conn) => {
     for (let d = 1; d <= 7; d++) {

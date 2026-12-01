@@ -7,10 +7,14 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader, Progress } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { NewBlockButton } from "./block-forms";
+import { requirePage } from "@/lib/rbac";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Hostel setup" };
 
 export default async function HostelSetupPage() {
+  await requirePage("hostel");
+  const may = await perms("hostel");
   const [blocks, wardens] = await Promise.all([
     query<{ id: number; name: string; code: string; gender: string; warden: string | null; floors: number; rooms: number; beds: number; occupied: number }>(
       `SELECT b.id, b.name, b.code, b.gender, u.name AS warden,
@@ -28,11 +32,11 @@ export default async function HostelSetupPage() {
       <PageHeader
         title="Hostel setup"
         description="Blocks, floors and rooms. Each room holds up to 3 students."
-        actions={<NewBlockButton wardens={wardens} />}
+        actions={may.add && <NewBlockButton wardens={wardens} />}
       />
       {blocks.length === 0 ? (
         <Card>
-          <EmptyState icon={<Building2 className="size-6" />} title="No blocks yet" description="Start by creating your first hostel block." action={<NewBlockButton wardens={wardens} />} />
+          <EmptyState icon={<Building2 className="size-6" />} title="No blocks yet" description="Start by creating your first hostel block." action={may.add && <NewBlockButton wardens={wardens} />} />
         </Card>
       ) : (
         <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(380px,1fr))]">

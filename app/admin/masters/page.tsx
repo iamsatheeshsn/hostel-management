@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BedDouble, Boxes, Building2, ChevronRight, Clock, DoorOpen, GraduationCap, HardHat, Layers, ListPlus, LogOut, MapPin, Package, Ruler, Scale, ShieldCheck, Store, Tags, Wrench } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { listCategories, masterCounts } from "@/lib/masters";
 import { PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { NewCategoryButton } from "./category-forms";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Masters" };
 
@@ -42,7 +43,8 @@ const GROUP_TINTS = [
 ];
 
 export default async function MastersPage() {
-  await requireRole("admin");
+  await requirePage("masters");
+  const may = await perms("masters");
   const [cats, counts] = await Promise.all([listCategories(), masterCounts()]);
   const groups = [...new Set(cats.map((c) => c.group))];
   return (
@@ -50,7 +52,7 @@ export default async function MastersPage() {
       <PageHeader
         title="Masters"
         description="The lists of choices the app uses. Change them here and every form, check and report follows. Create your own lists too."
-        actions={<NewCategoryButton groups={groups} />}
+        actions={may.add && <NewCategoryButton groups={groups} />}
       />
       <div className="space-y-8">
         <div className="grid items-start gap-6 xl:grid-cols-2 2xl:grid-cols-3">

@@ -15,6 +15,7 @@ import { WhatsAppQueue } from "@/components/whatsapp-queue";
 import { retryNotificationAction } from "@/app/leave-actions";
 import { paginate } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -29,7 +30,9 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; status?: string; page?: string }> }) {
   const session = await requireRole("admin");
   const sp = await searchParams;
-  const tab = ["whatsapp", "log", "mine"].includes(sp.tab ?? "") ? sp.tab! : "whatsapp";
+  // Everyone in the Admin Console has "My alerts"; the message log and WhatsApp list need Notifications
+  const may = await perms("notifications");
+  const tab = !may.view ? "mine" : ["whatsapp", "log", "mine"].includes(sp.tab ?? "") ? sp.tab! : "whatsapp";
   const [settings, counts] = await Promise.all([
     getSettings(),
     queryOne<{ manual: number; failed: number; skipped: number; mine: number }>(
@@ -57,17 +60,17 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     { key: "whatsapp", label: "WhatsApp to send", n: Number(counts?.manual ?? 0) },
     { key: "log", label: "Message log", n: Number(counts?.failed ?? 0) },
     { key: "mine", label: "My alerts", n: Number(counts?.mine ?? 0) },
-  ];
+  ].filter((t) => may.view || t.key === "mine");
 
   return (
     <>
       <PageHeader
         title="Notifications"
         description="Every message sent to parents by email and WhatsApp, and alerts for the office."
-        actions={<LinkButton href="/admin/settings" variant="secondary">Alert settings</LinkButton>}
+        actions={may.view && <LinkButton href="/admin/settings" variant="secondary">Alert settings</LinkButton>}
       />
 
-      <div className="mb-5 grid gap-3 md:grid-cols-2">
+      <div className={cn("mb-5 grid gap-3 md:grid-cols-2", !may.view && "hidden")}>
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
           <span className="grid size-10 place-items-center rounded-xl bg-sky-50 text-sky-600">
             <Mail className="size-5" />
@@ -158,7 +161,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                       {n.error && <p className="mt-1 max-w-56 text-[11px] text-muted">{n.error}</p>}
                     </Td>
                     <Td className="text-right">
-                      {(n.status === "failed" || (n.status === "skipped" && n.channel === "email")) && (
+                      {may.edit && (n.status === "failed" || (n.status === "skipped" && n.channel === "email")) && (
                         <form action={retryNotificationAction}>
                           <input type="hidden" name="id" value={n.id} />
                           <button className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">

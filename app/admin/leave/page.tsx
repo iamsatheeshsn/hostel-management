@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarCheck, Phone } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { queryOne } from "@/lib/db";
 import { fmtDT, LEAVE_SELECT, type LeaveRow } from "@/lib/leave";
 import { cn, formatDate } from "@/lib/utils";
@@ -15,6 +15,7 @@ import { MovementBoard } from "@/components/movement-board";
 import { decideExtensionAction, searchResidentsAction } from "@/app/leave-actions";
 import { paginate, PER_PAGE } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Leave & movement" };
 
@@ -26,7 +27,8 @@ const TABS = [
 ];
 
 export default async function AdminLeavePage({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string }> }) {
-  await requireRole("admin");
+  await requirePage("leave");
+  const may = await perms("leave");
   const sp = await searchParams;
   const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "pending";
   const counts = await queryOne<{ pending: number; ext: number; out: number; late: number }>(
@@ -51,7 +53,7 @@ export default async function AdminLeavePage({ searchParams }: { searchParams: P
       <PageHeader
         title="Leave & movement"
         description="Approve leave requests and see who is outside the hostel. Parents are told at every step."
-        actions={<UnplannedExit search={searchResidentsAction} />}
+        actions={may.add && <UnplannedExit search={searchResidentsAction} />}
       />
       <div className="no-scrollbar mb-5 flex gap-1 overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-line">
         {TABS.map((t) => {
@@ -118,7 +120,11 @@ export default async function AdminLeavePage({ searchParams }: { searchParams: P
                     </p>
                   </div>
                 </div>
-                {isExt ? (
+                {!may.edit ? (
+                  <Badge tone="amber" dot>
+                    Waiting for a decision
+                  </Badge>
+                ) : isExt ? (
                   <div className="flex gap-2">
                     {(["reject", "approve"] as const).map((d) => (
                       <form key={d} action={decideExtensionAction}>

@@ -17,6 +17,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, ROLE_LABEL } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/misc";
 import { StudentPhoto } from "@/components/student-photo";
+import { can } from "@/lib/rbac";
 
 const EMAIL_UI = {
   sent: { icon: MailCheck, text: "Email sent", cls: "text-emerald-700" },
@@ -26,6 +27,7 @@ const EMAIL_UI = {
 
 /** One complaint for the office: details, photos, timeline and the next steps. */
 export async function ComplaintDetail({ session, id, base }: { session: Session; id: number; base: string }) {
+  const canHandle = await can("complaints", "edit");
   const c = await getComplaint(id);
   if (!c || !canSee(session, c)) notFound();
   const [extras, cats, settings, techRows, me, student] = await Promise.all([
@@ -164,7 +166,11 @@ export async function ComplaintDetail({ session, id, base }: { session: Session;
           <Card className="overflow-hidden">
             <CardHeader title="Next step" />
             <div className="p-4">
-              <OfficePanel key={`${c.status}-${c.technician_id}`} id={c.id} status={c.status} techs={techs} category={c.category} technicianId={c.technician_id} />
+              {canHandle ? (
+                <OfficePanel key={`${c.status}-${c.technician_id}`} id={c.id} status={c.status} techs={techs} category={c.category} technicianId={c.technician_id} />
+              ) : (
+                <p className="text-sm text-muted">View only. Your role can&apos;t update complaints.</p>
+              )}
             </div>
           </Card>
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BedDouble, ChefHat, MapPin, Warehouse } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { locKey } from "@/lib/assets";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Locations" };
 const PLACE_TONES = ["from-amber-300 to-orange-500", "from-sky-400 to-blue-600", "from-violet-400 to-fuchsia-600", "from-teal-400 to-emerald-600", "from-rose-400 to-pink-600"];
 
 export default async function LocationsPage() {
-  await requireRole("asset", "admin");
+  await requirePage("assets");
   const [places, rooms, store] = await Promise.all([
     query<{ id: number; name: string; n: number; types: number }>(
       `SELECT pl.id, pl.name, COUNT(a.id) AS n, COUNT(DISTINCT a.asset_type_id) AS types FROM places pl

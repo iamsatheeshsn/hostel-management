@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, query, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { syncBeds } from "@/lib/hostel";
 import { str, type FormState } from "@/lib/utils";
 
 export async function updateRoomAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("rooms", "edit");
   const id = Number(str(form, "id"));
   const capacity = Number(str(form, "capacity"));
   const status = str(form, "status");

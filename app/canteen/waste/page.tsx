@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, PencilLine, Scale, TrendingDown, TrendingUp, Users } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { addDays, getMeals, localDate, mealEnded } from "@/lib/meals";
 import { kg, wasteByDay } from "@/lib/waste";
@@ -10,13 +10,15 @@ import { cn, formatDate } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, StatCard } from "@/components/ui/misc";
 import { LinkButton } from "@/components/ui/button";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Food waste" };
 
 const MEAL_COLOR: Record<string, string> = { breakfast: "bg-saffron-300", lunch: "bg-brand-500", snacks: "bg-sky-400", dinner: "bg-ink-700" };
 
 export default async function WastePage() {
-  await requireRole("canteen", "admin");
+  await requirePage("waste");
+  const may = await perms("waste");
   const today = localDate();
   const from = addDays(today, -13);
   const meals = await getMeals();
@@ -65,9 +67,11 @@ export default async function WastePage() {
           <h1 className="font-display text-[28px] font-semibold tracking-tight text-ink-900 sm:text-[32px]">Food waste</h1>
           <p className="mt-1 text-sm text-muted">How much cooked food goes unused, in kilograms. Enter it after every meal.</p>
         </div>
-        <LinkButton href="/canteen/waste/entry">
-          <PencilLine className="size-4" /> Enter waste
-        </LinkButton>
+        {may.add && (
+          <LinkButton href="/canteen/waste/entry">
+            <PencilLine className="size-4" /> Enter waste
+          </LinkButton>
+        )}
       </div>
 
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -133,7 +137,7 @@ export default async function WastePage() {
               const ended = mealEnded(m, today);
               return (
                 <li key={m.code}>
-                  <Link href={`/canteen/waste/entry?date=${today}&meal=${m.code}`} className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-canvas/60">
+                  <Link href={may.add ? `/canteen/waste/entry?date=${today}&meal=${m.code}` : "/canteen/waste"} className={cn("flex items-center gap-3 px-5 py-3.5 transition", may.add ? "hover:bg-canvas/60" : "pointer-events-none")}>
                     <span className={cn("size-2.5 rounded-full", MEAL_COLOR[m.code])} />
                     <span className="flex-1 text-sm font-semibold text-body">{m.name}</span>
                     {row ? (

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { locationOptions } from "@/lib/assets";
 import { masterOptions } from "@/lib/masters";
@@ -9,7 +9,7 @@ import { AddAssetsForm } from "./add-form";
 export const metadata: Metadata = { title: "Add assets" };
 
 export default async function AddAssetsPage({ searchParams }: { searchParams: Promise<{ loc?: string; type?: string }> }) {
-  await requireRole("asset", "admin");
+  await requirePage("assets", "add");
   const sp = await searchParams;
   const [types, categories, locations] = await Promise.all([
     query<{ id: number; name: string; prefix: string; next_no: number; category: string }>("SELECT id, name, prefix, next_no, category FROM asset_types WHERE is_active = 1 ORDER BY name"),

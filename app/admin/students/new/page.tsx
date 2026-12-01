@@ -4,10 +4,12 @@ import { today } from "@/lib/utils";
 import { StudentForm } from "../student-form";
 import { createStudentAction } from "../actions";
 import { masterOptions, studentExtraFields } from "@/lib/masters";
+import { requirePage } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Add student" };
 
 export default async function NewStudentPage() {
+  await requirePage("students", "add");
   const [courses, departments, extras] = await Promise.all([masterOptions("course"), masterOptions("department"), studentExtraFields()]);
   return (
     <>

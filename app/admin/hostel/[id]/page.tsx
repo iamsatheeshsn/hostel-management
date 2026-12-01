@@ -10,10 +10,15 @@ import { Badge, ROOM_STATUS } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { AddRoomsForm, BlockSettingsForm } from "../block-forms";
 import { addFloorAction } from "../actions";
+import { requirePage } from "@/lib/rbac";
+import { perms } from "@/lib/rbac";
+import { ReadOnly } from "@/components/ui/read-only";
 
 export const metadata: Metadata = { title: "Block" };
 
 export default async function BlockPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+  await requirePage("hostel");
+  const may = await perms("hostel");
   const { id } = await params;
   const { created } = await searchParams;
   const block = await queryOne<{ id: number; name: string; code: string; gender: string; description: string | null; warden_user_id: number | null }>(
@@ -87,23 +92,29 @@ export default async function BlockPage({ params, searchParams }: { params: Prom
               <EmptyState title="No floors" description="Add a floor to start adding rooms." />
             </Card>
           )}
-          <form action={addFloorAction}>
-            <input type="hidden" name="block_id" value={block.id} />
-            <Button variant="secondary" className="w-full border-dashed">
-              <Plus className="size-4" /> Add another floor
-            </Button>
-          </form>
+          {may.add && (
+            <form action={addFloorAction}>
+              <input type="hidden" name="block_id" value={block.id} />
+              <Button variant="secondary" className="w-full border-dashed">
+                <Plus className="size-4" /> Add another floor
+              </Button>
+            </form>
+          )}
         </div>
 
         <div className="space-y-6">
-          <Card>
-            <CardHeader title="Add rooms" description="Create several rooms on a floor at once" />
-            <div className="p-5">{floors.length ? <AddRoomsForm blockId={block.id} blockCode={block.code} floors={floors} /> : <p className="text-sm text-muted">Add a floor first.</p>}</div>
-          </Card>
+          {may.add && (
+            <Card>
+              <CardHeader title="Add rooms" description="Create several rooms on a floor at once" />
+              <div className="p-5">{floors.length ? <AddRoomsForm blockId={block.id} blockCode={block.code} floors={floors} /> : <p className="text-sm text-muted">Add a floor first.</p>}</div>
+            </Card>
+          )}
           <Card>
             <CardHeader title="Block settings" />
             <div className="p-5">
-              <BlockSettingsForm block={block} wardens={wardens} />
+              <ReadOnly when={!may.edit}>
+                <BlockSettingsForm block={block} wardens={wardens} />
+              </ReadOnly>
             </div>
           </Card>
         </div>

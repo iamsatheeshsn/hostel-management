@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, query, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { getMeals, roundInfo } from "@/lib/meals";
@@ -13,7 +13,7 @@ type Entry = { studentId: number; presence: "present" | "absent"; meals: Record<
 
 /** Save the night round for one room: presence tonight + tomorrow's meal availability. */
 export async function saveRoomRoundAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("warden", "admin");
+  const session = await requireAction("headcount", "edit");
   const roomId = Number(form.get("room_id"));
   let entries: Entry[];
   try {

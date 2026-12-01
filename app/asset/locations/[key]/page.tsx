@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Boxes, PackagePlus, Tags } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { ASSET_STATUS, parseLoc } from "@/lib/assets";
 import { masterLabels } from "@/lib/masters";
@@ -10,11 +10,13 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Location" };
 
 export default async function LocationDetail({ params }: { params: Promise<{ key: string }> }) {
-  await requireRole("asset", "admin");
+  await requirePage("assets");
+  const may = await perms("assets");
   const key = (await params).key;
   const loc = parseLoc(key);
   if (!loc) notFound();
@@ -62,15 +64,17 @@ export default async function LocationDetail({ params }: { params: Promise<{ key
                 <Tags className="size-4" /> Print labels
               </LinkButton>
             )}
-            <LinkButton href={`/asset/new?loc=${key}`}>
-              <PackagePlus className="size-4" /> Add assets here
-            </LinkButton>
+            {may.add && (
+              <LinkButton href={`/asset/new?loc=${key}`}>
+                <PackagePlus className="size-4" /> Add assets here
+              </LinkButton>
+            )}
           </>
         }
       />
       {items.length === 0 ? (
         <Card>
-          <EmptyState icon={<Boxes className="size-6" />} title="Nothing here yet" description="Add assets to this location, or move some here from the register." action={<LinkButton href={`/asset/new?loc=${key}`}>Add assets here</LinkButton>} />
+          <EmptyState icon={<Boxes className="size-6" />} title="Nothing here yet" description="Add assets to this location, or move some here from the register." action={may.add && <LinkButton href={`/asset/new?loc=${key}`}>Add assets here</LinkButton>} />
         </Card>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">

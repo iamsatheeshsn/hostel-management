@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Boxes, MapPin, PackagePlus, ShieldCheck, Tags, Wrench } from "lucide-react";
 import QRCode from "qrcode";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { ASSET_STATUS, LOCATION_SQL, locationOptions, locKey } from "@/lib/assets";
 import { masterLabels } from "@/lib/masters";
@@ -14,13 +14,16 @@ import { DefinitionList, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { DetailsForm, MoveForm, StatusForm } from "./asset-forms";
+import { perms } from "@/lib/rbac";
+import { ReadOnly } from "@/components/ui/read-only";
 
 export const metadata: Metadata = { title: "Asset" };
 
 const money = (n: number | null) => (n === null ? null : `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`);
 
 export default async function AssetDetail({ params }: { params: Promise<{ id: string }> }) {
-  const session = await requireRole("asset", "admin");
+  const { session } = await requirePage("assets");
+  const may = await perms("assets");
   const id = Number((await params).id);
   const a = await queryOne<{
     id: number;
@@ -87,9 +90,11 @@ export default async function AssetDetail({ params }: { params: Promise<{ id: st
             <LinkButton href={`/asset/labels?ids=${a.id}`} variant="secondary">
               <Tags className="size-4" /> Print label
             </LinkButton>
-            <LinkButton href={`/asset/new?loc=${locKey(a.room_id, a.place_id)}`} variant="secondary">
-              <PackagePlus className="size-4" /> Add more here
-            </LinkButton>
+            {may.add && (
+              <LinkButton href={`/asset/new?loc=${locKey(a.room_id, a.place_id)}`} variant="secondary">
+                <PackagePlus className="size-4" /> Add more here
+              </LinkButton>
+            )}
           </>
         }
       />
@@ -166,7 +171,9 @@ export default async function AssetDetail({ params }: { params: Promise<{ id: st
           <Card>
             <CardHeader title="Purchase details" description="Edit if something was entered wrongly" />
             <div className="p-5">
-              <DetailsForm id={a.id} values={a} />
+              <ReadOnly when={!may.edit}>
+                <DetailsForm id={a.id} values={a} />
+              </ReadOnly>
             </div>
           </Card>
         </div>
@@ -175,13 +182,17 @@ export default async function AssetDetail({ params }: { params: Promise<{ id: st
           <Card>
             <CardHeader title="Move or assign" />
             <div className="p-5">
-              <MoveForm id={a.id} locations={locations} current={locKey(a.room_id, a.place_id)} />
+              <ReadOnly when={!may.edit}>
+                <MoveForm id={a.id} locations={locations} current={locKey(a.room_id, a.place_id)} />
+              </ReadOnly>
             </div>
           </Card>
           <Card>
             <CardHeader title="Condition" />
             <div className="p-5">
-              <StatusForm id={a.id} status={a.status} options={statusOptions} />
+              <ReadOnly when={!may.edit}>
+                <StatusForm id={a.id} status={a.status} options={statusOptions} />
+              </ReadOnly>
             </div>
           </Card>
           <Card>

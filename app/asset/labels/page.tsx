@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Tags } from "lucide-react";
 import QRCode from "qrcode";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { getSettings } from "@/lib/settings";
 import { query } from "@/lib/db";
 import { LOCATION_SQL, locationOptions, parseLoc } from "@/lib/assets";
@@ -17,7 +17,7 @@ const MAX = 400;
 
 /** Printable sheet of asset tags: each with a QR code of the asset number. */
 export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ ids?: string; loc?: string; type?: string; first?: string; last?: string }> }) {
-  await requireRole("asset", "admin");
+  await requirePage("assets");
   const sp = await searchParams;
   const where: string[] = ["a.status <> 'disposed'"];
   const params: (string | number)[] = [];

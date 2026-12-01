@@ -11,10 +11,15 @@ import { Badge, ROOM_STATUS } from "@/components/ui/badge";
 import { ReleaseButton } from "../../students/[id]/room-actions";
 import { BedAllocateForm, RoomSettingsForm } from "./room-forms";
 import { RoomAssets } from "@/components/assets/room-assets";
+import { requirePage } from "@/lib/rbac";
+import { perms } from "@/lib/rbac";
+import { ReadOnly } from "@/components/ui/read-only";
 
 export const metadata: Metadata = { title: "Room" };
 
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("rooms");
+  const may = await perms("rooms");
   const { id } = await params;
   const room = await queryOne<{
     id: number;
@@ -96,14 +101,16 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
                         </div>
                       </Link>
                       <p className="mt-3 text-xs text-muted">Since {formatDate(b.start_date)}</p>
-                      <div className="mt-auto pt-3">
-                        <ReleaseButton studentId={b.student_id} />
-                      </div>
+                      {may.edit && (
+                        <div className="mt-auto pt-3">
+                          <ReleaseButton studentId={b.student_id} />
+                        </div>
+                      )}
                     </>
                   ) : (
                     <div className="mt-3 flex flex-1 flex-col">
                       <p className="mb-3 text-sm font-semibold text-brand-700">Free</p>
-                      <div className="mt-auto">{room.status === "active" ? <BedAllocateForm bedId={b.bed_id} students={waiting} /> : <p className="text-xs text-muted">Unavailable</p>}</div>
+                      <div className="mt-auto">{room.status !== "active" ? <p className="text-xs text-muted">Unavailable</p> : may.edit ? <BedAllocateForm bedId={b.bed_id} students={waiting} /> : null}</div>
                     </div>
                   )}
                 </div>
@@ -138,7 +145,9 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
           <Card className="h-fit">
             <CardHeader title="Room settings" description="Capacity can't go above 3 or below the beds in use." />
             <div className="p-5">
-              <RoomSettingsForm room={room} />
+              <ReadOnly when={!may.edit}>
+                <RoomSettingsForm room={room} />
+              </ReadOnly>
             </div>
           </Card>
           <RoomAssets roomId={room.id} linkable />

@@ -27,7 +27,7 @@ export type RegisterRow = {
 };
 
 /** Asset table with row selection: move the selected assets or print their labels. */
-export function RegisterTable({ rows, locations }: { rows: RegisterRow[]; locations: LocationOptions }) {
+export function RegisterTable({ rows, locations, canMove = true }: { rows: RegisterRow[]; locations: LocationOptions; canMove?: boolean }) {
   const [sel, setSel] = useState<number[]>([]);
   const [moving, setMoving] = useState(false);
   const [state, action] = useActionState(moveAssetsAction, null);
@@ -48,9 +48,11 @@ export function RegisterTable({ rows, locations }: { rows: RegisterRow[]; locati
         <div className="sticky top-[76px] z-10 flex flex-wrap items-center gap-2 border-b border-brand-200 bg-brand-50/95 px-4 py-2.5 backdrop-blur sm:px-5">
           <span className="text-sm font-semibold text-brand-900">{sel.length} selected</span>
           <div className="flex-1" />
-          <button type="button" onClick={() => setMoving(true)} className={buttonClass("primary", "sm")}>
-            <ArrowRightLeft className="size-3.5" /> Move / assign
-          </button>
+          {canMove && (
+            <button type="button" onClick={() => setMoving(true)} className={buttonClass("primary", "sm")}>
+              <ArrowRightLeft className="size-3.5" /> Move / assign
+            </button>
+          )}
           <Link href={`/asset/labels?ids=${sel.join(",")}`} className={buttonClass("secondary", "sm")}>
             <Tags className="size-3.5" /> Print labels
           </Link>

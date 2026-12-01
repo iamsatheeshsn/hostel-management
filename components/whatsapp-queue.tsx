@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { ConfirmButton } from "@/components/ui/confirm";
 import { skipWhatsappAction } from "@/app/leave-actions";
 import { WhatsAppSendButton } from "./whatsapp-send-button";
+import { can } from "@/lib/rbac";
 
 type Icon = React.ComponentType<{ className?: string }>;
 
@@ -59,6 +60,7 @@ const when = (d: string) => formatDate(d, { day: "numeric", month: "short", hour
 
 /** Alerts waiting to be sent by a staff member through WhatsApp (click-to-chat mode). */
 export async function WhatsAppQueue({ path, params = {} }: { path: string; params?: Record<string, string | string[] | undefined> }) {
+  const canSend = (await can("whatsapp", "edit")) || (await can("notifications", "edit"));
   const [paged, oldest] = await Promise.all([
     paginate<{ id: number; event: string; subject: string; body: string; to_address: string; created_at: string; student: string | null; parent: string | null }>(
     `SELECT n.id, n.event, n.subject, n.body, n.to_address, n.created_at, s.full_name AS student,
@@ -130,7 +132,7 @@ export async function WhatsAppQueue({ path, params = {} }: { path: string; param
                 </div>
               </div>
 
-              <div className="flex gap-2 pl-[54px] sm:w-32 sm:shrink-0 sm:flex-col sm:pl-0">
+              {canSend && <div className="flex gap-2 pl-[54px] sm:w-32 sm:shrink-0 sm:flex-col sm:pl-0">
                 <WhatsAppSendButton id={r.id} href={waLink(r.to_address, `${r.subject}\n\n${r.body}`)} className="flex-1 sm:w-full sm:flex-none" />
                 <ConfirmButton
                   action={skipWhatsappAction}
@@ -142,7 +144,7 @@ export async function WhatsAppQueue({ path, params = {} }: { path: string; param
                 >
                   <X className="size-4" /> Dismiss
                 </ConfirmButton>
-              </div>
+              </div>}
             </li>
           );
         })}

@@ -2,15 +2,29 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
+  BarChart3,
   BedDouble,
+  Bell,
+  Boxes,
   Building2,
+  DatabaseBackup,
   DoorOpen,
+  History,
+  ListChecks,
+  MoonStar,
+  Package,
+  Scale,
+  Settings,
+  ShieldCheck,
   UserPlus,
   Users,
+  UtensilsCrossed,
   Wrench,
 } from "lucide-react";
 import { query, queryOne } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
+import { getAccess } from "@/lib/rbac";
+import { allows, MODULE, modulesFor, type ModuleKey } from "@/lib/rbac-catalog";
 import { formatDate, pct } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Avatar, EmptyState, Progress, StatCard } from "@/components/ui/misc";
@@ -23,6 +37,27 @@ import { currentMeal, getMeals, localDate } from "@/lib/meals";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+/** Where each screen opens from the Admin Console (the "Your screens" shortcuts of limited roles). */
+const SCREEN: Partial<Record<ModuleKey, { href: string; icon: React.ComponentType<{ className?: string }>; tint: string }>> = {
+  students: { href: "/admin/students", icon: Users, tint: "from-violet-400 to-fuchsia-600" },
+  rooms: { href: "/admin/rooms", icon: BedDouble, tint: "from-sky-400 to-blue-600" },
+  leave: { href: "/admin/leave", icon: DoorOpen, tint: "from-amber-300 to-orange-500" },
+  complaints: { href: "/admin/complaints", icon: Wrench, tint: "from-rose-400 to-pink-600" },
+  headcount: { href: "/admin/headcount", icon: MoonStar, tint: "from-indigo-400 to-violet-600" },
+  meals: { href: "/admin/meals", icon: UtensilsCrossed, tint: "from-orange-300 to-rose-500" },
+  inventory: { href: "/canteen/inventory", icon: Package, tint: "from-teal-400 to-emerald-600" },
+  waste: { href: "/canteen/waste", icon: Scale, tint: "from-lime-400 to-green-600" },
+  hostel: { href: "/admin/hostel", icon: Building2, tint: "from-brand-400 to-brand-700" },
+  assets: { href: "/asset", icon: Boxes, tint: "from-amber-300 to-yellow-600" },
+  users: { href: "/admin/users", icon: ShieldCheck, tint: "from-ink-600 to-ink-900" },
+  notifications: { href: "/admin/notifications", icon: Bell, tint: "from-sky-400 to-cyan-600" },
+  reports: { href: "/admin/reports", icon: BarChart3, tint: "from-fuchsia-400 to-purple-600" },
+  masters: { href: "/admin/masters", icon: ListChecks, tint: "from-emerald-400 to-teal-600" },
+  audit: { href: "/admin/audit", icon: History, tint: "from-stone-400 to-stone-600" },
+  backups: { href: "/admin/backups", icon: DatabaseBackup, tint: "from-blue-400 to-indigo-600" },
+  settings: { href: "/admin/settings", icon: Settings, tint: "from-slate-400 to-slate-600" },
+};
+
 const BLOCK_TILES = [
   "from-brand-400 to-brand-700 shadow-brand-500/30",
   "from-sky-400 to-blue-600 shadow-sky-500/30",
@@ -34,6 +69,10 @@ const BLOCK_TILES = [
 
 export default async function AdminDashboard() {
   const session = await requireRole("admin");
+  // Each part of the dashboard shows only when the role may open the screen behind it
+  const access = await getAccess();
+  const may = (m: ModuleKey, act: "view" | "add" | "edit" = "view") => allows(access, m, act);
+  const screens = access && !access.full ? modulesFor("admin").filter((m) => may(m.key) && SCREEN[m.key]) : [];
 
   const [totals, blocks, recent, attention] = await Promise.all([
     queryOne<{ residents: number; beds: number; occupied: number; maintenance: number; rooms: number; unallocated: number; veg: number }>(
@@ -109,17 +148,51 @@ export default async function AdminDashboard() {
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            <LinkButton href="/admin/students/new" variant="secondary" className="border-transparent">
-              <UserPlus className="size-4" /> Add student
-            </LinkButton>
-            <LinkButton href="/admin/rooms" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
-              <BedDouble className="size-4" /> Allocate rooms
-            </LinkButton>
+            {may("students", "add") && (
+              <LinkButton href="/admin/students/new" variant="secondary" className="border-transparent">
+                <UserPlus className="size-4" /> Add student
+              </LinkButton>
+            )}
+            {may("rooms", "edit") && (
+              <LinkButton href="/admin/rooms" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
+                <BedDouble className="size-4" /> Allocate rooms
+              </LinkButton>
+            )}
           </div>
         </div>
         <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full border border-white/[0.07]" />
         <div className="pointer-events-none absolute -right-4 -top-8 size-44 rounded-full border border-white/[0.07]" />
       </section>
+
+      {screens.length > 0 && (
+        <section>
+          <div className="mb-3">
+            <h2 className="font-display text-xl font-semibold text-ink-900">Your screens</h2>
+            <p className="text-sm text-muted">What the {access!.roleName} role can open.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {screens.map((m) => {
+              const sc = SCREEN[m.key]!;
+              const Icon = sc.icon;
+              const acts = access!.perms[m.key] ?? [];
+              return (
+                <Link key={m.key} href={sc.href} className="group">
+                  <Card className="flex h-full items-center gap-3 px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:shadow-pop">
+                    <span className={`grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-md ${sc.tint}`}>
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-body">{MODULE[m.key].label}</span>
+                      <span className="block truncate text-xs text-muted">{acts.length === 1 ? "View only" : acts.map((a) => a[0].toUpperCase() + a.slice(1)).join(" · ")}</span>
+                    </span>
+                    <ArrowRight className="ml-auto size-4 shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -129,30 +202,32 @@ export default async function AdminDashboard() {
         <StatCard label="Rooms unavailable" value={t.maintenance} sub={`of ${t.rooms} rooms (maintenance / blocked)`} icon={<Wrench className="size-[18px]" />} accent="rose" />
       </section>
 
-      <section>
+      {may("meals") && <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold text-ink-900">Meals today</h2>
           <LinkButton href="/admin/meals" variant="ghost" size="sm">Details <ArrowRight className="size-3.5" /></LinkButton>
         </div>
         <MealStatCards stats={todayMeals} currentCode={liveMeal?.code} />
-      </section>
+      </section>}
 
-      <section>
-        <h2 className="mb-3 font-display text-xl font-semibold text-ink-900">Kitchen</h2>
-        <KitchenSummary />
-      </section>
+      {(may("inventory") || may("waste")) && (
+        <section>
+          <h2 className="mb-3 font-display text-xl font-semibold text-ink-900">Kitchen</h2>
+          <KitchenSummary />
+        </section>
+      )}
 
-      <section className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+      {(may("rooms") || may("students")) && <section className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         {/* Occupancy by block */}
-        <Card>
+        {may("rooms") && <Card>
           <CardHeader
             title="Occupancy by block"
             description="Filled beds against usable beds in each block"
-            action={<LinkButton href="/admin/hostel" variant="ghost" size="sm">Manage <ArrowRight className="size-3.5" /></LinkButton>}
+            action={may("hostel") && <LinkButton href="/admin/hostel" variant="ghost" size="sm">Manage <ArrowRight className="size-3.5" /></LinkButton>}
           />
           <div className="divide-y divide-line">
             {blocks.length === 0 && (
-              <EmptyState icon={<Building2 className="size-6" />} title="No blocks yet" description="Create your first hostel block to start adding rooms." action={<LinkButton href="/admin/hostel">Set up hostel</LinkButton>} />
+              <EmptyState icon={<Building2 className="size-6" />} title="No blocks yet" description="Create your first hostel block to start adding rooms." action={may("hostel", "add") && <LinkButton href="/admin/hostel">Set up hostel</LinkButton>} />
             )}
             {blocks.map((b, i) => {
               const p = pct(b.occupied, b.beds);
@@ -173,10 +248,10 @@ export default async function AdminDashboard() {
               );
             })}
           </div>
-        </Card>
+        </Card>}
 
         {/* Needs attention */}
-        <Card>
+        {may("students") && <Card>
           <CardHeader
             title="Waiting for a room"
             description={t.unallocated ? `${t.unallocated} resident${t.unallocated > 1 ? "s" : ""} without a bed` : "Every resident has a bed"}
@@ -200,11 +275,11 @@ export default async function AdminDashboard() {
               ))}
             </ul>
           )}
-        </Card>
-      </section>
+        </Card>}
+      </section>}
 
       <section className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <Card>
+        {may("students") && <Card>
           <CardHeader title="Recent room activity" description="Latest allocations, transfers and move-outs" />
           {recent.length === 0 ? (
             <EmptyState title="No activity yet" />
@@ -226,10 +301,10 @@ export default async function AdminDashboard() {
               ))}
             </ul>
           )}
-        </Card>
+        </Card>}
 
         <div className="space-y-6">
-        <Card className="overflow-hidden">
+        {may("leave") && <Card className="overflow-hidden">
           <CardHeader title="Leave & movement" description="Requests to decide and students outside the hostel" action={<LinkButton href="/admin/leave" variant="ghost" size="sm">Open <ArrowRight className="size-3.5" /></LinkButton>} />
           <ul className="grid grid-cols-3 gap-px bg-line">
             {[
@@ -246,7 +321,7 @@ export default async function AdminDashboard() {
             ))}
           </ul>
           <div className="border-t border-line px-5 py-3 text-xs text-muted">
-            {leaveStats?.whatsapp ? (
+            {leaveStats?.whatsapp && may("notifications") ? (
               <Link href="/admin/notifications" className="font-semibold text-brand-700">
                 {leaveStats.whatsapp} WhatsApp message{leaveStats.whatsapp > 1 ? "s" : ""} waiting to be sent →
               </Link>
@@ -254,9 +329,9 @@ export default async function AdminDashboard() {
               "No WhatsApp messages waiting."
             )}
           </div>
-        </Card>
+        </Card>}
 
-        <Card className="overflow-hidden">
+        {may("complaints") && <Card className="overflow-hidden">
           <CardHeader title="Complaints" description="Problems students reported from the app" action={<LinkButton href="/admin/complaints" variant="ghost" size="sm">Open <ArrowRight className="size-3.5" /></LinkButton>} />
           <ul className="grid grid-cols-3 gap-px bg-line">
             {[
@@ -281,7 +356,7 @@ export default async function AdminDashboard() {
               "No urgent complaints open."
             )}
           </div>
-        </Card>
+        </Card>}
         </div>
       </section>
     </div>

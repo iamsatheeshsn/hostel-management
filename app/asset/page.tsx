@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Boxes, ChefHat, Hammer, MapPin, PackageCheck, PackagePlus, Tags, TriangleAlert, Warehouse } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { ASSET_STATUS, LOCATION_SQL, locKey } from "@/lib/assets";
 import { masterLabels } from "@/lib/masters";
@@ -10,11 +10,13 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, Progress, StatCard } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Asset Desk" };
 
 export default async function AssetDashboard() {
-  const session = await requireRole("asset", "admin");
+  const { session } = await requirePage("assets");
+  const may = await perms("assets");
   const [totals, byCategory, places, topRooms, recent, cats] = await Promise.all([
     queryOne<{ total: number; in_use: number; in_store: number; repair: number; damaged: number; types: number; locations: number; rooms: number }>(
       `SELECT COUNT(*) AS total, SUM(status = 'in_use') AS in_use, SUM(status = 'in_store') AS in_store, SUM(status = 'repair') AS repair,
@@ -65,9 +67,11 @@ export default async function AssetDashboard() {
             <LinkButton href="/asset/items" variant="secondary" className="border-transparent">
               <Boxes className="size-4" /> Asset register
             </LinkButton>
-            <LinkButton href="/asset/new" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
-              <PackagePlus className="size-4" /> Add assets
-            </LinkButton>
+            {may.add && (
+              <LinkButton href="/asset/new" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
+                <PackagePlus className="size-4" /> Add assets
+              </LinkButton>
+            )}
           </div>
         </div>
       </section>
@@ -85,7 +89,7 @@ export default async function AssetDashboard() {
             icon={<Boxes className="size-6" />}
             title="No assets yet"
             description="Add your first assets, for example 120 plates for the kitchen or a chair for every room."
-            action={<LinkButton href="/asset/new">Add assets</LinkButton>}
+            action={may.add && <LinkButton href="/asset/new">Add assets</LinkButton>}
           />
         </Card>
       ) : (

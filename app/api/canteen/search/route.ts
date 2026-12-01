@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
+import { apiAllows } from "@/lib/rbac";
 import { query } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
-  if (!session || !["canteen", "admin"].includes(session.role)) return NextResponse.json([], { status: 401 });
+  if (!session || !(await apiAllows("scanner"))) return NextResponse.json([], { status: 401 });
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
   if (q.length < 2) return NextResponse.json([]);
   const like = `%${q}%`;

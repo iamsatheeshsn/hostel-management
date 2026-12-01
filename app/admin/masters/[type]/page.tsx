@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { getCategory, listCategories, listMaster } from "@/lib/masters";
 import { cn } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -10,11 +10,14 @@ import { PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { MasterEditor } from "./master-editor";
 import { CategorySettings, NewCategoryButton } from "../category-forms";
+import { perms } from "@/lib/rbac";
+import { ReadOnly } from "@/components/ui/read-only";
 
 export const metadata: Metadata = { title: "Masters" };
 
 export default async function MasterPage({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ created?: string }> }) {
-  await requireRole("admin");
+  await requirePage("masters");
+  const may = await perms("masters");
   const def = await getCategory((await params).type);
   if (!def) notFound();
   const { created } = await searchParams;
@@ -59,9 +62,11 @@ export default async function MasterPage({ params, searchParams }: { params: Pro
               </Link>
             ))}
           </div>
-          <div className="hidden xl:block">
-            <NewCategoryButton groups={groups} />
-          </div>
+          {may.add && (
+            <div className="hidden xl:block">
+              <NewCategoryButton groups={groups} />
+            </div>
+          )}
         </nav>
         <div className="space-y-5">
           <Card className="overflow-hidden">
@@ -71,17 +76,21 @@ export default async function MasterPage({ params, searchParams }: { params: Pro
               </span>
               <span className="text-xs text-muted">Used on {def.usedIn}</span>
             </div>
-            <MasterEditor type={def.type} values={values} singular={def.singular} example={def.example} />
+            <MasterEditor type={def.type} values={values} singular={def.singular} example={def.example} can={{ add: may.add, edit: may.edit, del: may.delete }} />
           </Card>
           <p className="px-1 text-xs leading-relaxed text-muted">
             Renaming updates everywhere it appears. A value already used by records can&apos;t be deleted: switch it off instead, and it disappears from forms while old records keep it. Lower order numbers appear first in drop-downs.
           </p>
           <Card>
             <CardHeader title="List settings" description={def.isSystem ? "Built-in list" : "Name, group and where this list appears"} />
+            <ReadOnly when={!may.edit && !may.delete}>
             <CategorySettings
+              canEdit={may.edit}
+              canDelete={may.delete}
               cat={{ type: def.type, title: def.title, singular: def.singular, description: def.description, group: def.group, isSystem: def.isSystem, showOnStudent: def.showOnStudent, isRequired: def.isRequired, isActive: def.isActive }}
               groups={groups}
             />
+            </ReadOnly>
           </Card>
         </div>
       </div>

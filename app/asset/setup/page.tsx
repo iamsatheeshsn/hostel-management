@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { MapPin } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { masterLabels, masterOptions } from "@/lib/masters";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { PlaceButton, TypeButton } from "./setup-forms";
 export const metadata: Metadata = { title: "Types & places" };
 
 export default async function AssetSetup() {
-  await requireRole("asset", "admin");
+  await requirePage("assets", "edit");
   const [types, places, categories, cats] = await Promise.all([
     query<{ id: number; name: string; category: string; prefix: string; next_no: number; is_active: number; used: number }>(
       `SELECT t.id, t.name, t.category, t.prefix, t.next_no, t.is_active,

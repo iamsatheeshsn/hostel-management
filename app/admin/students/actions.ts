@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, isDuplicate, queryOne, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { allocateBed, DomainError, releaseBed, vacateStudent } from "@/lib/hostel";
@@ -18,7 +18,7 @@ import { deleteUpload } from "@/lib/uploads";
 const extraValues = (form: FormData) => Object.fromEntries([...form.keys()].filter((k) => k.startsWith("x_")).map((k) => [k, String(form.get(k) ?? "")]));
 
 export async function createStudentAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "add");
   const { raw, result: parsed } = parse(form);
   if (!parsed.success) return { message: "Please fix the highlighted fields.", errors: zodErrors(parsed.error), values: raw };
   const d = parsed.data;
@@ -43,7 +43,7 @@ export async function createStudentAction(_prev: FormState, form: FormData): Pro
 }
 
 export async function updateStudentAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "edit");
   const id = Number(str(form, "id"));
   const { raw, result: parsed } = parse(form);
   if (!parsed.success) return { message: "Please fix the highlighted fields.", errors: zodErrors(parsed.error), values: raw };
@@ -99,7 +99,7 @@ export async function updateStudentAction(_prev: FormState, form: FormData): Pro
 }
 
 export async function allocateAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("rooms", "edit");
   const studentId = Number(str(form, "student_id"));
   const bedId = Number(str(form, "bed_id"));
   const date = str(form, "date") || today();
@@ -117,7 +117,7 @@ export async function allocateAction(_prev: FormState, form: FormData): Promise<
 }
 
 export async function releaseAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("rooms", "edit");
   const studentId = Number(str(form, "student_id"));
   const ok = await releaseBed(studentId, str(form, "date") || today(), str(form, "reason") || "Moved out of room", session.uid);
   revalidatePath("/admin", "layout");
@@ -125,7 +125,7 @@ export async function releaseAction(_prev: FormState, form: FormData): Promise<F
 }
 
 export async function vacateAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "delete");
   const studentId = Number(str(form, "student_id"));
   const date = str(form, "date");
   const reason = str(form, "reason");
@@ -142,7 +142,7 @@ export async function vacateAction(_prev: FormState, form: FormData): Promise<Fo
 }
 
 export async function readmitAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "edit");
   const studentId = Number(str(form, "student_id"));
   await transaction(async (conn) => {
     const s = await queryOne<{ user_id: number }>("SELECT user_id FROM students WHERE id = ? AND status = 'vacated'", [studentId], conn);
@@ -161,7 +161,7 @@ export async function readmitAction(form: FormData) {
 
 /** Unlink the student's phone and issue a new QR secret (old phone/screenshots stop working). */
 export async function resetDeviceAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("students", "edit");
   const studentId = Number(str(form, "student_id"));
   await execute("UPDATE students SET device_id = NULL, device_bound_at = NULL, qr_salt = ? WHERE id = ?", [crypto.randomBytes(16).toString("hex"), studentId]);
   await audit(session.uid, "reset_device", "student", studentId);

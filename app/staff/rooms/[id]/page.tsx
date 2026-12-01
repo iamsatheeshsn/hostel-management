@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BedDouble } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { RoomAssets } from "@/components/assets/room-assets";
 export const metadata: Metadata = { title: "Room" };
 
 export default async function StaffRoom({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("staff");
+  await requirePage("rooms");
   const id = Number((await params).id);
   const room = await queryOne<{ id: number; room_number: string; room_type: string; capacity: number; status: string; block_id: number; block_name: string; floor_name: string }>(
     `SELECT r.id, r.room_number, r.room_type, r.capacity, r.status, b.id AS block_id, b.name AS block_name, f.name AS floor_name

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { paginateArray } from "@/lib/paging";
 import { CheckInButton, CheckOutButton } from "./movement-forms";
+import { can } from "@/lib/rbac";
 
 /** Students due to leave today (approved leave) and students currently outside. */
 export async function MovementBoard({
@@ -21,6 +22,8 @@ export async function MovementBoard({
   path: string;
   params?: Record<string, string | string[] | undefined>;
 }) {
+  // Check-out / check-in buttons need the Add permission on Leave & movement
+  const canMove = await can("leave", "add");
   const [due, out] = await Promise.all([dueOut(blockIds), outNow(blockIds)]);
   // Late students first so they are never pushed to a later page
   const dueP = paginateArray(due, params.due, 10);
@@ -45,7 +48,7 @@ export async function MovementBoard({
                   </p>
                   <p className="text-xs text-muted">Back by {fmtDT(l.to_at)}</p>
                 </div>
-                <CheckOutButton studentId={l.student_id} leaveId={l.id} name={l.full_name.split(" ")[0]} />
+                {canMove && <CheckOutButton studentId={l.student_id} leaveId={l.id} name={l.full_name.split(" ")[0]} />}
               </li>
             ))}
           </ul>
@@ -86,7 +89,7 @@ export async function MovementBoard({
                   </p>
                   {(o.reason || o.note) && <p className="truncate text-xs text-muted">{o.reason ?? o.note}</p>}
                 </div>
-                <CheckInButton studentId={o.student_id} name={o.full_name} />
+                {canMove && <CheckInButton studentId={o.student_id} name={o.full_name} />}
               </li>
             ))}
           </ul>

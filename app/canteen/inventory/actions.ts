@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, isDuplicate, query, queryOne, transaction } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { ADJUST_TYPES } from "@/lib/inventory";
@@ -16,7 +16,7 @@ const num = (v: string) => (v === "" ? NaN : Number(v));
 // ---------- Items & suppliers ----------
 
 export async function saveItemAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", Number(form.get("id")) ? "edit" : "add");
   const id = Number(str(form, "id")) || null;
   const name = str(form, "name");
   const categoryId = Number(str(form, "category_id"));
@@ -55,7 +55,7 @@ export async function saveItemAction(_prev: FormState, form: FormData): Promise<
 }
 
 export async function saveSupplierAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", Number(form.get("id")) ? "edit" : "add");
   const id = Number(str(form, "id")) || null;
   const name = str(form, "name");
   const phone = str(form, "phone");
@@ -81,7 +81,7 @@ export async function saveSupplierAction(_prev: FormState, form: FormData): Prom
 type Line = { itemId: number; qty: number; rate: number };
 
 export async function createPurchaseAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", "add");
   const date = str(form, "purchase_date");
   const supplierId = Number(str(form, "supplier_id")) || null;
   const paymentMode = str(form, "payment_mode");
@@ -136,7 +136,8 @@ export async function createPurchaseAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function verifyPurchaseAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("inventory", "edit");
+  if (session.role !== "admin") return; // purchases are checked by the hostel office, not by the canteen
   const id = Number(str(form, "id"));
   await execute("UPDATE purchases SET status='verified', verified_by=?, verified_at=NOW() WHERE id=? AND status='pending'", [session.uid, id]);
   await audit(session.uid, "verify", "purchase", id);
@@ -144,7 +145,7 @@ export async function verifyPurchaseAction(form: FormData) {
 }
 
 export async function deletePurchaseAction(form: FormData) {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", "delete");
   const id = Number(str(form, "id"));
   const p = await queryOne<{ status: string; created_by: number | null }>("SELECT status, created_by FROM purchases WHERE id = ?", [id]);
   if (!p || p.status !== "pending" || (session.role !== "admin" && p.created_by !== session.uid)) return;
@@ -174,7 +175,7 @@ async function lockedStock(itemIds: number[], conn: Parameters<Parameters<typeof
 }
 
 export async function issueStockAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", "edit");
   const date = str(form, "txn_date");
   const meal = str(form, "meal_code") || null;
   let lines: { itemId: number; qty: number }[] = [];
@@ -207,7 +208,7 @@ export async function issueStockAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function adjustStockAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("canteen", "admin");
+  const session = await requireAction("inventory", "edit");
   const itemId = Number(str(form, "item_id"));
   const type = str(form, "type");
   const q = num(str(form, "qty"));

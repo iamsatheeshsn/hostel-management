@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { queryOne } from "@/lib/db";
 import { money, qty, TXN_LABEL } from "@/lib/inventory";
 import { MEAL_SHORT } from "@/lib/meals";
@@ -11,11 +11,13 @@ import { PageHeader, StatCard, Table, Td, Th } from "@/components/ui/misc";
 import { AdjustButton } from "../../stock-forms";
 import { paginate } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Item history" };
 
 export default async function ItemLedger({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> }) {
-  await requireRole("canteen", "admin");
+  await requirePage("inventory");
+  const may = await perms("inventory");
   const id = Number((await params).id);
   const item = await queryOne<{ id: number; name: string; unit: string; category: string; min_stock: number; stock: number }>(
     `SELECT i.id, i.name, i.unit, c.name AS category, i.min_stock, COALESCE((SELECT SUM(qty_change) FROM stock_transactions WHERE item_id = i.id), 0) AS stock
@@ -49,7 +51,7 @@ export default async function ItemLedger({ params, searchParams }: { params: Pro
         title={item.name}
         description={`${item.category} · minimum ${qty(item.min_stock, item.unit)}`}
         crumbs={[{ label: "Inventory", href: "/canteen/inventory" }, { label: item.name }]}
-        actions={<AdjustButton item={{ id: item.id, name: item.name, unit: item.unit, stock: Number(item.stock) }} />}
+        actions={may.edit && <AdjustButton item={{ id: item.id, name: item.name, unit: item.unit, stock: Number(item.stock) }} />}
       />
       <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard label="In stock" value={qty(item.stock)} sub={item.unit} />

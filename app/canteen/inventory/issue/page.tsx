@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { itemOptions, qty } from "@/lib/inventory";
 import { currentMeal, getMeals, localDate, MEAL_SHORT, nextMeal } from "@/lib/meals";
@@ -12,7 +12,7 @@ import { Pagination } from "@/components/ui/pagination";
 export const metadata: Metadata = { title: "Issue to kitchen" };
 
 export default async function IssuePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  await requireRole("canteen", "admin");
+  await requirePage("inventory", "edit");
   const [items, meals, todays] = await Promise.all([
     itemOptions(),
     getMeals(),

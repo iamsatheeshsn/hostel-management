@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Download, FileText, ShieldCheck, Trash2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db";
 import { money, qty } from "@/lib/inventory";
 import { formatDate } from "@/lib/utils";
@@ -11,13 +11,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm";
 import { deletePurchaseAction, verifyPurchaseAction } from "../../actions";
+import { perms } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Purchase" };
 
 const PAY: Record<string, string> = { cash: "Cash", upi: "UPI", bank: "Bank transfer", credit: "On credit" };
 
 export default async function PurchasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
-  const session = await requireRole("canteen", "admin");
+  const { session } = await requirePage("inventory");
+  const may = await perms("inventory");
   const id = Number((await params).id);
   const { created } = await searchParams;
   const p = await queryOne<{
@@ -51,7 +53,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
     ),
     query<{ id: number; original_name: string; mime: string; size_bytes: number }>("SELECT id, original_name, mime, size_bytes FROM purchase_bills WHERE purchase_id = ? ORDER BY id", [id]),
   ]);
-  const canDelete = p.status === "pending" && (session.role === "admin" || p.created_by_id === session.uid);
+  const canDelete = may.delete && p.status === "pending" && (session.role === "admin" || p.created_by_id === session.uid);
 
   return (
     <>
@@ -73,7 +75,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
                 <Trash2 className="size-4" /> Delete
               </ConfirmButton>
             )}
-            {session.role === "admin" && p.status === "pending" && (
+            {session.role === "admin" && may.edit && p.status === "pending" && (
               <form action={verifyPurchaseAction}>
                 <input type="hidden" name="id" value={p.id} />
                 <Button>

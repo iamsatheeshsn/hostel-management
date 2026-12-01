@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BedDouble, BookUser, Boxes, Wrench, ChevronRight, ClipboardList, DoorOpen, MessageCircle, Package, Receipt, Scale, UtensilsCrossed } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { REPORTS } from "@/lib/reports";
 import { PageHeader } from "@/components/ui/misc";
 
@@ -31,7 +31,7 @@ const GROUP_STYLE: Record<string, { icon: string; head: string; text: string }> 
 const fallback = GROUP_STYLE.Office;
 
 export default async function ReportsPage() {
-  await requireRole("admin");
+  await requirePage("reports");
   const groups = [...new Set(REPORTS.map((r) => r.group))];
   return (
     <>

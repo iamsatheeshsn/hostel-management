@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/auth";
+import { requirePage } from "@/lib/rbac";
 import { PageHeader } from "@/components/ui/misc";
 import { ImportClient } from "./import-client";
 
 export const metadata: Metadata = { title: "Import students" };
 
 export default async function ImportStudentsPage() {
-  await requireRole("admin");
+  await requirePage("students", "add");
   return (
     <>
       <PageHeader

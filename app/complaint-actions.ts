@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
+import { requireAction } from "@/lib/rbac";
 import { execute, isDuplicate, queryOne } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { isValidMaster } from "@/lib/masters";
@@ -130,7 +131,7 @@ export async function studentRespondAction(_prev: FormState, form: FormData): Pr
 // ---------- Office (admin / warden) ----------
 
 async function officeComplaint(form: FormData) {
-  const session = await requireRole("admin", "warden");
+  const session = await requireAction("complaints", "edit");
   const id = Number(form.get("id"));
   const c = await getComplaint(id);
   if (!c || !canSee(session, c)) throw new ComplaintError("Complaint not found.");
@@ -199,7 +200,7 @@ export async function resolveComplaintAction(_prev: FormState, form: FormData): 
 // ---------- Technicians (admin) ----------
 
 export async function saveTechnicianAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireAction("complaints", Number(form.get("id")) ? "edit" : "add");
   const id = Number(form.get("id")) || null;
   const values = { name: str(form, "name"), trade: str(form, "trade"), email: str(form, "email").toLowerCase(), phone: str(form, "phone"), is_active: form.get("is_active") === "on" ? "1" : "0" };
   const errors: Record<string, string> = {};
@@ -226,7 +227,7 @@ export async function saveTechnicianAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function deleteTechnicianAction(form: FormData) {
-  const session = await requireRole("admin");
+  const session = await requireAction("complaints", "delete");
   const id = Number(form.get("id"));
   const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM complaints WHERE technician_id = ?", [id]);
   if (Number(used?.n) > 0) {

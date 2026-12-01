@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AlertTriangle, DoorOpen, Home, MessageCircle } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { can, requirePage } from "@/lib/rbac";
 import { queryOne } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import { MovementBoard } from "@/components/movement-board";
@@ -11,7 +11,8 @@ import { searchResidentsAction } from "@/app/leave-actions";
 export const metadata: Metadata = { title: "Gate" };
 
 export default async function StaffHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const session = await requireRole("staff");
+  const { session } = await requirePage("leave");
+  const canGate = await can("leave", "add");
   const stats = await queryOne<{ out: number; late: number; due: number; whatsapp: number }>(
     `SELECT (SELECT COUNT(*) FROM students WHERE out_since IS NOT NULL) AS \`out\`,
             (SELECT COUNT(*) FROM students s JOIN movements m ON m.id = (SELECT id FROM movements WHERE student_id = s.id AND direction = 'out' ORDER BY moved_at DESC, id DESC LIMIT 1)
@@ -40,7 +41,7 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <UnplannedExit search={searchResidentsAction} />
+            {canGate && <UnplannedExit search={searchResidentsAction} />}
             {Number(stats?.whatsapp) > 0 && (
               <LinkButton href="/staff/whatsapp" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
                 <MessageCircle className="size-4" /> {stats?.whatsapp} WhatsApp to send

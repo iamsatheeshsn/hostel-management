@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDownToLine, PackagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LinkButton } from "@/components/ui/button";
+import { perms } from "@/lib/rbac";
 
 const TABS = [
   { key: "stock", label: "Stock", href: "/canteen/inventory" },
@@ -9,7 +10,8 @@ const TABS = [
   { key: "items", label: "Items & suppliers", href: "/canteen/inventory/items" },
 ];
 
-export function InventoryHeader({ active, title, description }: { active: string; title: string; description: string }) {
+export async function InventoryHeader({ active, title, description }: { active: string; title: string; description: string }) {
+  const may = await perms("inventory");
   return (
     <div className="mb-6 animate-fade-up space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -18,12 +20,16 @@ export function InventoryHeader({ active, title, description }: { active: string
           <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <LinkButton href="/canteen/inventory/issue" variant="secondary">
-            <ArrowDownToLine className="size-4" /> Issue to kitchen
-          </LinkButton>
-          <LinkButton href="/canteen/inventory/purchases/new">
-            <PackagePlus className="size-4" /> New purchase
-          </LinkButton>
+          {may.edit && (
+            <LinkButton href="/canteen/inventory/issue" variant="secondary">
+              <ArrowDownToLine className="size-4" /> Issue to kitchen
+            </LinkButton>
+          )}
+          {may.add && (
+            <LinkButton href="/canteen/inventory/purchases/new">
+              <PackagePlus className="size-4" /> New purchase
+            </LinkButton>
+          )}
         </div>
       </div>
       <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line">

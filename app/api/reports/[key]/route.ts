@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
+import { apiAllows } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
 import { getSettings } from "@/lib/settings";
 import { reportByKey, reportColumns, totals, validRange, type ColType } from "@/lib/reports";
@@ -31,7 +32,7 @@ function toCell(v: unknown, type?: ColType) {
 /** Downloads a report as an Excel workbook (admin only). */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "admin") return new NextResponse("Unauthorised", { status: 401 });
+  if (!session || !(await apiAllows("reports"))) return new NextResponse("Unauthorised", { status: 401 });
   const def = reportByKey((await params).key);
   if (!def) return new NextResponse("Unknown report", { status: 404 });
   const sp = req.nextUrl.searchParams;
