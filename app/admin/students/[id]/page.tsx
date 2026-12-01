@@ -35,9 +35,10 @@ import { mealDay } from "@/lib/student";
 import { MEAL_STATE, MealDot } from "@/components/meal-chip";
 import { LEAVE_SELECT, fmtDT, type LeaveRow } from "@/lib/leave";
 import { LeaveBadge } from "@/components/leave-ui";
-import { StudentPhoto, UserPhoto } from "@/components/student-photo";
+import { StudentPhoto } from "@/components/student-photo";
 import { UserPhotoButton } from "@/components/photo-forms";
 import { perms, requirePage } from "@/lib/rbac";
+import { DetailRows, HeroChip, ParentCards, ProfileFacts, QuickLink, ordinalYear, stayLength, type ProfileFact } from "@/components/student/profile-ui";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -67,17 +68,6 @@ type Student = {
   photo_v: number | null;
 };
 
-/** "4 months", "12 days", "1.5 years" */
-function since(from: string | null, to?: string | null) {
-  if (!from) return "";
-  const days = Math.max(0, Math.round(((to ? new Date(to) : new Date()).getTime() - new Date(from).getTime()) / 86_400_000));
-  if (days < 31) return `${days} day${days === 1 ? "" : "s"}`;
-  const months = Math.round(days / 30.4);
-  if (months < 12) return `${months} month${months === 1 ? "" : "s"}`;
-  const years = (days / 365).toFixed(1).replace(/\.0$/, "");
-  return `${years} year${years === "1" ? "" : "s"}`;
-}
-const ordinalYear = (y: number) => `${y}${["th", "st", "nd", "rd"][y] ?? "th"} year`;
 
 export default async function StudentProfile({
   params,
@@ -134,7 +124,7 @@ export default async function StudentProfile({
   const parent = parents[0];
   const TypeIcon = room?.room_type === "ac" ? Snowflake : Fan;
 
-  const facts = [
+  const facts: ProfileFact[] = [
     {
       label: "Room",
       value: room ? `${room.room_number} · Bed ${room.bed_no}` : current ? "Waiting" : "—",
@@ -142,7 +132,7 @@ export default async function StudentProfile({
       icon: BedDouble,
       href: room ? `/admin/rooms/${room.room_id}` : undefined,
     },
-    { label: "In the hostel", value: since(s.joined_on) || "—", sub: `Since ${formatDate(s.joined_on)}`, icon: CalendarDays },
+    { label: "In the hostel", value: stayLength(s.joined_on) || "—", sub: `Since ${formatDate(s.joined_on)}`, icon: CalendarDays },
     { label: "Meals · 7 days", value: `${taken} taken`, sub: missedCount ? `${missedCount} booked but missed` : booked ? "None missed" : "Nothing booked", icon: UtensilsCrossed, alert: missedCount > 0 },
     {
       label: "Student app",
@@ -246,39 +236,7 @@ export default async function StudentProfile({
         </div>
 
         {/* Key facts */}
-        <div className="grid grid-cols-1 border-t border-white/10 bg-black/15 sm:grid-cols-2 xl:grid-cols-4">
-          {facts.map((f, i) => {
-            const body = (
-              <>
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-saffron-300 ring-1 ring-white/10">
-                  <f.icon className="size-[18px]" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[10.5px] font-bold uppercase tracking-[0.12em] text-white/55">{f.label}</span>
-                  <span className="block truncate text-[15px] font-semibold">{f.value}</span>
-                  <span className={cn("block truncate text-[11px]", f.alert ? "font-semibold text-rose-200" : "text-white/60")}>{f.sub}</span>
-                </span>
-              </>
-            );
-            // One per row on phones, 2 × 2 on tablets, one row on wide screens, with thin dividers between
-    const cls = cn(
-      "flex items-center gap-3 border-white/10 px-5 py-4 sm:px-6",
-      i > 0 && "border-t",
-      i === 1 && "sm:border-t-0",
-      i % 2 === 1 && "sm:border-l",
-      i > 0 && "xl:border-l xl:border-t-0"
-    );
-            return f.href ? (
-              <Link key={f.label} href={f.href} className={cn(cls, "transition hover:bg-white/5")}>
-                {body}
-              </Link>
-            ) : (
-              <div key={f.label} className={cls}>
-                {body}
-              </div>
-            );
-          })}
-        </div>
+        <ProfileFacts facts={facts} />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -287,7 +245,7 @@ export default async function StudentProfile({
           <Card className="overflow-hidden">
             <CardHeader
               title="Room"
-              description={room ? `Since ${formatDate(room.start_date)} · ${since(room.start_date)}` : current ? "No bed allocated yet" : "Not a current resident"}
+              description={room ? `Since ${formatDate(room.start_date)} · ${stayLength(room.start_date)}` : current ? "No bed allocated yet" : "Not a current resident"}
               action={
                 current &&
                 rooms.edit && (
@@ -444,7 +402,7 @@ export default async function StudentProfile({
                       </p>
                     </div>
                     <span className={cn("h-fit shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1", h.end_date ? "bg-canvas text-muted ring-line" : "bg-brand-50 text-brand-700 ring-brand-100")}>
-                      {since(h.start_date, h.end_date)}
+                      {stayLength(h.start_date, h.end_date)}
                     </span>
                   </li>
                 ))}
@@ -455,45 +413,7 @@ export default async function StudentProfile({
 
         <div className="min-w-0 space-y-6">
           {/* Parents */}
-          <Card className="overflow-hidden">
-            <CardHeader title="Parent / guardian" description={parents.length > 1 ? `${parents.length} linked` : undefined} />
-            <div className="divide-y divide-line">
-              {parents.length === 0 && <p className="px-5 py-4 text-sm text-muted">No parent linked.</p>}
-              {parents.map((p) => (
-                <div key={p.mobile} className="px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    {p.user_id ? <UserPhoto id={p.user_id} name={p.name} v={p.photo_v} size="lg" /> : null}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-body">{p.name}</p>
-                      <p className="text-xs text-muted">
-                        <span className="capitalize">{p.relation}</span>
-                        {p.is_primary ? " · main contact" : ""}
-                      </p>
-                    </div>
-                    {p.user_id && may.edit ? <UserPhotoButton userId={p.user_id} name={p.name} v={p.photo_v} /> : null}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <a href={`tel:${p.mobile}`} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-canvas text-xs font-semibold text-body ring-1 ring-line hover:text-brand-700">
-                      <Phone className="size-3.5" /> {p.mobile}
-                    </a>
-                    {p.whatsapp ? (
-                      <a href={`https://wa.me/91${p.whatsapp}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#e7f8ee] text-xs font-semibold text-[#128c4a] ring-1 ring-[#bfe9cf] hover:brightness-95">
-                        <MessageCircle className="size-3.5" /> WhatsApp
-                      </a>
-                    ) : (
-                      <span className="inline-flex h-9 items-center justify-center rounded-xl bg-canvas text-xs text-muted ring-1 ring-line">No WhatsApp</span>
-                    )}
-                  </div>
-                  {p.email && (
-                    <a href={`mailto:${p.email}`} className="mt-2 flex items-center gap-2 break-all text-xs text-muted hover:text-brand-700">
-                      <Mail className="size-3.5 shrink-0" /> {p.email}
-                    </a>
-                  )}
-                  {p.siblings > 0 && <p className="mt-2 text-xs font-medium text-saffron-700">Also parent of {p.siblings} other resident{p.siblings > 1 ? "s" : ""}</p>}
-                </div>
-              ))}
-            </div>
-          </Card>
+          <ParentCards parents={parents} action={(p) => (p.user_id && may.edit ? <UserPhotoButton userId={p.user_id} name={p.name} v={p.photo_v} /> : null)} />
 
           {/* Meal QR phone */}
           <Card className="overflow-hidden">
@@ -523,48 +443,22 @@ export default async function StudentProfile({
           </Card>
 
           {/* Details */}
-          <Card className="overflow-hidden">
-            <CardHeader title="Personal details" />
-            <dl className="divide-y divide-line text-sm">
-              {(
-                [
-                  ["Mobile", s.mobile],
-                  ["Email", s.email],
-                  ["Date of birth", s.dob ? formatDate(s.dob) : null],
-                  ["Department", s.department],
-                  ["Joined hostel", formatDate(s.joined_on)],
-                  ["Allergies / diet", s.allergies],
-                  ["Address", s.address],
-                  ...extraDetails.map((x) => [x.title, x.label] as [string, string]),
-                ] as [string, string | null][]
-              ).map(([k, v]) => (
-                <div key={k} className="flex gap-4 px-5 py-3">
-                  <dt className="w-28 shrink-0 text-muted">{k}</dt>
-                  <dd className="min-w-0 flex-1 break-words font-medium text-body">{v || "—"}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
+          <DetailRows
+            title="Personal details"
+            rows={[
+              ["Mobile", s.mobile],
+              ["Email", s.email],
+              ["Date of birth", s.dob ? formatDate(s.dob) : null],
+              ["Department", s.department],
+              ["Joined hostel", formatDate(s.joined_on)],
+              ["Allergies / diet", s.allergies],
+              ["Address", s.address],
+              ...extraDetails.map((x) => [x.title, x.label] as [string, string]),
+            ]}
+          />
         </div>
       </div>
     </div>
-  );
-}
-
-function HeroChip({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-white/90 ring-1 ring-white/15">{children}</span>;
-}
-
-function QuickLink({ href, icon, external, children }: { href: string; icon: React.ReactNode; external?: boolean; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/20"
-    >
-      {icon}
-      {children}
-    </a>
   );
 }
 
