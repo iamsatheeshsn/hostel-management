@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BedDouble, Bell, ChevronRight, DoorOpen, Lock, Phone, QrCode, Wrench } from "lucide-react";
+import { ArrowRight, BedDouble, Bell, CheckCircle2, ChevronRight, DoorOpen, Lock, Phone, QrCode, Wrench } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
-import { currentMeal, formatTime, getMeals, localDate, nextMeal, roundInfo } from "@/lib/meals";
+import { addDays, currentMeal, formatTime, getMeals, localDate, nextMeal, roundInfo } from "@/lib/meals";
 import { mealDay, myStudent, type MealState } from "@/lib/student";
 import { fmtDT, LEAVE_SELECT, type LeaveRow } from "@/lib/leave";
 import { unreadCount } from "@/lib/notify";
-import { cn, formatDate, initials } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { menuFor } from "@/lib/waste";
 import { leaveState } from "@/components/leave-ui";
 import { MealCountdown } from "@/components/student/live";
 import { AppCard, MEAL_ICON, Pill, SectionLabel, type Tint } from "@/components/student/ui";
 import { PremarkForm } from "./premark-form";
-import { UserPhoto } from "@/components/student-photo";
+import { StudentPhoto, UserPhoto } from "@/components/student-photo";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -37,20 +37,32 @@ export default async function StudentHome() {
   const meals = await getMeals();
   const date = localDate();
   const info = await roundInfo();
-  const [day, tomorrow, menu, unread, leave, roommates, toConfirm] = await Promise.all([
+  const [day, tomorrow, menu, unread, leave, roommates, complaints, week, outRow] = await Promise.all([
     mealDay(me.id, date, meals),
     query<{ meal_code: string; available: number; source: string }>("SELECT meal_code, available, source FROM meal_availability WHERE student_id = ? AND meal_date = ?", [me.id, info.mealDate]),
     menuFor(date),
     unreadCount(session.uid),
     queryOne<LeaveRow>(`${LEAVE_SELECT} WHERE l.student_id = ? AND (l.status = 'pending' OR (l.status = 'approved' AND NOT EXISTS (SELECT 1 FROM movements mv WHERE mv.leave_id = l.id AND mv.direction = 'in'))) ORDER BY l.from_at LIMIT 1`, [me.id]),
     me.room_id
-      ? query<{ full_name: string }>(
-          "SELECT s.full_name FROM room_allocations ra JOIN students s ON s.id = ra.student_id WHERE ra.room_id = ? AND ra.end_date IS NULL AND s.id <> ? ORDER BY s.full_name",
+      ? query<{ id: number; full_name: string; photo_v: number | null }>(
+          `SELECT s.id, s.full_name, IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v
+             FROM room_allocations ra JOIN students s ON s.id = ra.student_id WHERE ra.room_id = ? AND ra.end_date IS NULL AND s.id <> ? ORDER BY s.full_name`,
           [me.room_id, me.id]
         )
       : Promise.resolve([]),
-    queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM complaints WHERE student_id = ? AND status = 'resolved'", [me.id]),
+    queryOne<{ resolved: number; open: number }>(
+      "SELECT SUM(status = 'resolved') AS resolved, SUM(status IN ('submitted','in_review','assigned','in_progress')) AS open FROM complaints WHERE student_id = ?",
+      [me.id]
+    ),
+    Promise.all(Array.from({ length: 7 }, (_, i) => mealDay(me.id, addDays(date, -i), meals))),
+    queryOne<{ out_since: string | null }>("SELECT out_since FROM students WHERE id = ?", [me.id]),
   ]);
+  const toConfirm = { n: Number(complaints?.resolved ?? 0) };
+  const openComplaints = Number(complaints?.open ?? 0);
+  const outSince = outRow?.out_since ?? null;
+  const weekMeals = week.flat();
+  const weekTaken = weekMeals.filter((m) => m.state === "served").length;
+  const weekMissed = weekMeals.filter((m) => m.state === "missed").length;
   const cur = currentMeal(meals);
   const nxt = nextMeal(meals);
   const hero = cur ?? nxt;
@@ -71,11 +83,33 @@ export default async function StudentHome() {
   return (
     <div className="space-y-6">
       {/* Greeting */}
-      <section className="pt-2">
-        <p className="text-[13px] font-semibold text-brand-600">
-          {greeting} · {formatDate(date, { weekday: "long", day: "numeric", month: "short" })}
-        </p>
-        <h1 className="font-display text-[2.1rem] font-semibold leading-tight tracking-tight text-ink-900">Hi, {me.full_name.split(" ")[0]} 👋</h1>
+      <section className="flex items-center gap-4 pt-2">
+        <Link href="/student/profile" className="shrink-0 transition active:scale-95">
+          <StudentPhoto id={me.id} name={me.full_name} v={me.photo_v} size="xl" square className="shadow-lg ring-4 ring-white" />
+        </Link>
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-brand-600">
+            {greeting} · {formatDate(date, { weekday: "short", day: "numeric", month: "short" })}
+          </p>
+          <h1 className="truncate font-display text-[2rem] font-semibold leading-tight tracking-tight text-ink-900">Hi, {me.full_name.split(" ")[0]} 👋</h1>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {outSince ? (
+              <Pill tint="amber" dot>
+                Out since {fmtDT(outSince).split(", ").slice(-1)[0]}
+              </Pill>
+            ) : me.status === "on_leave" ? (
+              <Pill tint="amber" dot>
+                On leave
+              </Pill>
+            ) : (
+              <Pill tint="violet" dot>
+                In the hostel
+              </Pill>
+            )}
+            {me.room_number && <Pill tint="sky">Room {me.room_number}</Pill>}
+            <Pill tint={me.food_preference === "veg" ? "lime" : "rose"}>{me.food_preference === "veg" ? "Veg" : "Non-veg"}</Pill>
+          </div>
+        </div>
       </section>
 
       {/* Meal hero */}
@@ -151,6 +185,66 @@ export default async function StudentHome() {
           </Link>
         ))}
       </section>
+
+      {/* This week */}
+      <AppCard className="p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-muted">This week</p>
+            <p className="mt-0.5 font-display text-xl font-semibold text-ink-900">
+              {weekTaken} meal{weekTaken === 1 ? "" : "s"} taken
+            </p>
+          </div>
+          <Link href="/student/meals" className="text-[13px] font-semibold text-brand-600">
+            Details
+          </Link>
+        </div>
+        <div className="mt-3 flex items-end gap-1.5">
+          {[...week].reverse().map((d, i) => {
+            const t = d.filter((m) => m.state === "served").length;
+            const mi = d.filter((m) => m.state === "missed").length;
+            const isToday = i === week.length - 1;
+            return (
+              <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                <div className="flex h-12 w-full flex-col-reverse gap-0.5 overflow-hidden rounded-lg bg-canvas p-0.5">
+                  {Array.from({ length: t }).map((_, k) => (
+                    <span key={`t${k}`} className="h-2.5 w-full rounded-[4px] bg-brand-500" />
+                  ))}
+                  {Array.from({ length: mi }).map((_, k) => (
+                    <span key={`m${k}`} className="h-2.5 w-full rounded-[4px] bg-rose-300" />
+                  ))}
+                </div>
+                <span className={cn("text-[10px] font-semibold", isToday ? "text-brand-600" : "text-muted")}>{formatDate(addDays(date, -(week.length - 1 - i)), { weekday: "narrow" })}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-2.5 flex items-center gap-3 text-[11.5px] text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-brand-500" /> Taken
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-rose-300" /> Missed {weekMissed ? `(${weekMissed})` : ""}
+          </span>
+        </p>
+      </AppCard>
+
+      {(toConfirm.n > 0 || openComplaints > 0) && (
+        <Link href="/student/complaints" className="block transition active:scale-[0.985]">
+          <AppCard className={cn("flex items-center gap-3.5 p-4", toConfirm.n > 0 && "ring-2 ring-emerald-200")}>
+            <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl text-white", toConfirm.n > 0 ? "bg-gradient-to-br from-emerald-400 to-teal-600" : "bg-gradient-to-br from-sky-400 to-sky-600")}>
+              {toConfirm.n > 0 ? <CheckCircle2 className="size-6" /> : <Wrench className="size-6" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-body">
+                {toConfirm.n > 0 ? `${toConfirm.n} complaint${toConfirm.n === 1 ? "" : "s"} fixed: please confirm` : `${openComplaints} complaint${openComplaints === 1 ? "" : "s"} in progress`}
+              </p>
+              <p className="truncate text-xs text-muted">{toConfirm.n > 0 ? "Tell the hostel if the problem is really solved" : "You'll get an alert when it's fixed"}</p>
+            </div>
+            <ChevronRight className="size-4 shrink-0 text-ink-300" />
+          </AppCard>
+        </Link>
+      )}
 
       {/* Leave in progress */}
       {leave && (
@@ -270,16 +364,22 @@ export default async function StudentHome() {
               <p className="font-display text-xl font-semibold text-ink-900">{me.room_number ? `Room ${me.room_number}` : "No room yet"}</p>
               <p className="truncate text-xs text-muted">{me.room_number ? `Bed ${me.bed_no} · ${me.block_name} · ${me.floor_name}` : "The hostel office will allocate one"}</p>
             </div>
-            {roommates.length > 0 && (
-              <div className="flex -space-x-2">
+            <ChevronRight className="size-4 shrink-0 text-ink-300" />
+          </Link>
+          {roommates.length > 0 && (
+            <div className="flex items-center gap-3 border-t border-line/80 px-4 py-3">
+              <div className="flex shrink-0 -space-x-2">
                 {roommates.slice(0, 3).map((r) => (
-                  <span key={r.full_name} title={r.full_name} className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-saffron-200 to-saffron-400 text-[10px] font-bold text-ink-950 ring-2 ring-white">
-                    {initials(r.full_name)}
+                  <span key={r.id} title={r.full_name} className="rounded-full ring-2 ring-white">
+                    <StudentPhoto id={r.id} name={r.full_name} v={r.photo_v} size="sm" />
                   </span>
                 ))}
               </div>
-            )}
-          </Link>
+              <p className="min-w-0 truncate text-sm text-muted">
+                <span className="font-semibold text-body">Roommates:</span> {roommates.map((r) => r.full_name.split(" ")[0]).join(", ")}
+              </p>
+            </div>
+          )}
           {me.warden_mobile && (
             <a href={`tel:${me.warden_mobile}`} className="flex items-center justify-between border-t border-line/80 px-4 py-3 text-sm transition active:bg-canvas">
               <span className="flex items-center gap-2.5 text-muted">
