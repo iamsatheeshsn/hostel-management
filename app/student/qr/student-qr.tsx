@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { Fingerprint, Loader2, RefreshCw, ShieldAlert, Smartphone, Sun, WifiOff } from "lucide-react";
+import { Fingerprint, Loader2, RefreshCw, ShieldAlert, Smartphone, WifiOff } from "lucide-react";
 import { b64urlDecode, currentSlot, makeToken } from "@/lib/qr-token";
 import { cn } from "@/lib/utils";
 
@@ -138,7 +138,7 @@ export function StudentQr({ studentId }: { studentId: number }) {
 
   if (!key || !svg)
     return (
-      <div className="grid aspect-square place-items-center rounded-3xl bg-canvas">
+      <div className="mx-auto grid aspect-square w-full max-w-[236px] place-items-center rounded-3xl bg-canvas">
         <Loader2 className="size-8 animate-spin text-brand-500" />
       </div>
     );
@@ -147,7 +147,7 @@ export function StudentQr({ studentId }: { studentId: number }) {
   const r = 46;
   const c = 2 * Math.PI * r;
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* The code itself is never touched, so nothing covers it while the counter phone scans it */}
       <div
         onContextMenu={(e) => e.preventDefault()}
@@ -155,7 +155,7 @@ export function StudentQr({ studentId }: { studentId: number }) {
         aria-label={shown ? "Your meal QR code" : "Your meal QR code is hidden. Hold the button below to show it."}
         role="img"
         className={cn(
-          "relative mx-auto aspect-square w-full max-w-[290px] select-none overflow-hidden rounded-[22px] p-3 ring-1 transition [-webkit-touch-callout:none]",
+          "relative mx-auto aspect-square w-full max-w-[236px] select-none overflow-hidden rounded-[22px] p-3 ring-1 transition [-webkit-touch-callout:none]",
           shown ? "ring-brand-300" : "ring-line"
         )}
       >
@@ -201,7 +201,7 @@ export function StudentQr({ studentId }: { studentId: number }) {
         onBlur={() => setShown(false)}
         onContextMenu={(e) => e.preventDefault()}
         className={cn(
-          "relative flex h-16 w-full touch-none select-none items-center justify-center gap-3 overflow-hidden rounded-2xl text-[15px] font-bold text-white outline-none transition [-webkit-touch-callout:none] focus-visible:ring-4 focus-visible:ring-brand-300",
+          "relative flex h-[60px] w-full touch-none select-none items-center justify-center gap-3 overflow-hidden rounded-2xl text-[15px] font-bold text-white outline-none transition [-webkit-touch-callout:none] focus-visible:ring-4 focus-visible:ring-brand-300",
           shown ? "scale-[0.98] bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-inner" : "bg-gradient-to-r from-brand-500 to-brand-700 shadow-lg shadow-brand-600/30"
         )}
       >
@@ -211,32 +211,27 @@ export function StudentQr({ studentId }: { studentId: number }) {
         </span>
         {shown ? "Showing · keep holding" : "Press and hold to show"}
       </button>
-      <p className="flex items-center justify-center gap-2 text-[13px] font-semibold text-body" aria-live="off">
-        <span className={cn("size-2 rounded-full", shown ? "animate-pulse bg-emerald-500" : "bg-ink-300")} />
-        <span className="num tabular-nums">{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
-        <span className="text-muted">· {shown ? "live" : "hidden"}</span>
-      </p>
-      <div className="flex items-center justify-center gap-3">
-        <div className="relative size-11">
-          <svg viewBox="0 0 100 100" className="size-11 -rotate-90">
-            <circle cx="50" cy="50" r={r} className="fill-none stroke-brand-100" strokeWidth="9" />
-            <circle cx="50" cy="50" r={r} className="fill-none stroke-brand-600 transition-all duration-300" strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left / slotSeconds)} />
-          </svg>
-          <span className="num absolute inset-0 grid place-items-center text-[13px] font-bold text-brand-700">{left}</span>
-        </div>
-        <p className="text-sm font-medium text-muted">
-          New code in <span className="num font-semibold text-body">{left}s</span>
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-canvas px-3 py-2 ring-1 ring-line/70" aria-live="off">
+        <p className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-body">
+          <span className={cn("size-2 shrink-0 rounded-full", shown ? "animate-pulse bg-emerald-500" : "bg-ink-300")} />
+          <span className="num tabular-nums">{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+          <span className="truncate text-muted">· {shown ? "live" : "hidden"}</span>
         </p>
-      </div>
-      <div className="flex flex-wrap justify-center gap-2 text-[11.5px] font-semibold">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1.5 text-muted ring-1 ring-line">
-          <Sun className="size-3.5" /> Brightness up
-        </span>
-        {offline && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron-100 px-3 py-1.5 text-saffron-700">
-            <WifiOff className="size-3.5" /> Offline: still works
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {offline && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-saffron-100 px-2 py-1 text-[11px] font-semibold text-saffron-700" title="Offline: still works">
+              <WifiOff className="size-3.5" /> Offline
+            </span>
+          )}
+          <span className="text-[12px] font-medium text-muted">New code</span>
+          <div className="relative size-9">
+            <svg viewBox="0 0 100 100" className="size-9 -rotate-90">
+              <circle cx="50" cy="50" r={r} className="fill-none stroke-brand-100" strokeWidth="10" />
+              <circle cx="50" cy="50" r={r} className="fill-none stroke-brand-600 transition-all duration-300" strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - left / slotSeconds)} />
+            </svg>
+            <span className="num absolute inset-0 grid place-items-center text-[11.5px] font-bold text-brand-700">{left}</span>
+          </div>
+        </div>
       </div>
     </div>
   );
