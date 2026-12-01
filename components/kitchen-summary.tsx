@@ -7,7 +7,7 @@ import { kg } from "@/lib/waste";
 import { cn } from "@/lib/utils";
 
 /** Three quick tiles: today's waste, low stock, purchases waiting for the admin. */
-export async function KitchenSummary() {
+export async function KitchenSummary({ className }: { className?: string } = {}) {
   const today = localDate();
   const [items, waste, pending] = await Promise.all([
     stockLevels(),
@@ -49,7 +49,7 @@ export async function KitchenSummary() {
     },
   ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className={className ?? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
       {tiles.map(({ href, icon: Icon, tone, edge, title, value, sub }) => (
         <Link key={title} href={href} className="group relative flex items-center gap-4 overflow-clip rounded-[22px] border border-line/80 bg-white p-4 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_10px_30px_-14px_rgb(16_24_40/0.16)] transition hover:-translate-y-0.5 hover:shadow-pop">
           <span className={cn("absolute inset-y-0 left-0 w-1 bg-gradient-to-b", edge)} aria-hidden />
