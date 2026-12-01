@@ -188,7 +188,7 @@ const PORTAL_LABEL: Record<Role, string> = {
   staff: "Staff Desk",
   asset: "Asset Desk",
   student: "Student App",
-  parent: "Parent Portal",
+  parent: "Parent App",
 };
 
 function Brand({ college, role }: { college: string; role: Role }) {

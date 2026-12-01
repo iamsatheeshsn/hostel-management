@@ -49,7 +49,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Inventory | Stock dashboard by category with low / out-of-stock alerts and "days since bought" for perishables; purchases with several items, auto-filled last rate, **bill photo / PDF upload** (or "no bill" with a reason); admin verification; monthly spend by category; issue to kitchen per meal; spoiled / damaged / expired / count adjustments; full stock history per item; items and suppliers |
 | Food waste | Weekly menu; per-meal entry of prepared vs used kg per dish (pre-filled from the menu) with reason; plate waste; dashboard with today / 7-day totals, week-on-week change, grams wasted per student, 14-day chart by meal, most-wasted dishes and reasons |
 | Leave & movement | Student requests leave in the app (type, dates, reason, destination); parent told at once; admin approves / rejects with a note; meals in the leave window cancelled automatically; extensions; warden / hostel staff / admin check-out and check-in with times; unplanned exits; "outside now" board with late-return flag; early return re-books remaining meals |
-| Parent app (PWA) | Installable from `/parent` or its sign-in page `/login/parent` (part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; installs as "C.A.T Parent" with shortcuts to Leave, Meals and Alerts, and keeps the last pages for offline use). Child's status (in hostel / away since…), room and warden call button, today's meals, leave requests with progress steps and an "I'm aware" button, in/out history, 14-day meal record, alert history; switch between children |
+| Parent app (PWA) | Installable from `/parent` or its sign-in page `/login/parent` (part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; installs as "C.A.T Parent" with shortcuts to Leave, Meals and Alerts, and keeps the last pages for offline use). Built like the student app: phone-app screens with large titles, a floating tab bar (Home, Leave, Meals, Alerts with unread count, Profile) and an app-style sign-in page. Child's status (in hostel / away since…), room and warden call button, today's meals, leave requests with progress steps and an "I'm aware" button, in/out history, 14-day meal record, alert history; Profile screen (children, contact details, photo, password, sign out); switch between children |
 | Alerts | Email (automatic, via SMTP), WhatsApp (click-to-chat queue with one-tap Send, or automatic through the Business API), in-app bell for admin / warden / hostel staff / parent / student. Events: leave requested / decided / extended, left / returned, late return, absent at night round, missed meal (after each meal or one daily summary). Message log with retry; settings for every alert |
 | Reports | 11 reports (room occupancy, student directory, leave & movement, daily meal attendance, meal attendance by student for mess bills, food waste, stock summary, purchase register, messages to parents, complaints, asset register) with date presets, totals, **Excel download** and **Print / Save as PDF** |
 | Student import | Excel template with drop-down lists; upload shows every row as Ready or with its problems (format, duplicates in the file or already in the hostel) before importing; logins created automatically |
@@ -59,7 +59,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Profile photos | Every user has a photo shown in the top bar and next to their name. Admins, wardens, canteen staff, hostel staff, asset managers and parents upload or change their own on **My account** (preview, Change, Undo, Remove). The hostel office can also set any staff member's photo (Staff & Users, also when adding the account) and each parent's photo (on the student profile). Parent photos appear on the student profiles; the warden's photo appears on the student and parent home pages. Parent photos are visible only to the parent, the office, wardens, hostel staff and their own children. Demo photos are AI-generated faces, not real people |
 | Student photos | Uploaded by the hostel office on the Add / Edit student form (JPG / PNG / WebP, checked by content). Shown **large on the canteen scanner after every scan** so staff can check the face, and on student lists and profiles, the student's ID card and meal ticket, and the parent home. Served only to staff, the student and their parent |
 | Hostel staff (Staff Desk) | Gate check-out / check-in for students on approved leave, unplanned exits, "outside now" board with late returns; read-only students (profile, parents, room, in/out and leave history) and rooms; WhatsApp-to-send queue for parent alerts; late-return alerts in their bell |
-| Colourful portals | Admin, warden, canteen, staff and parent portals: gradient sidebar in each portal's colours with a different colour per menu icon and a gradient active item, multicolour strip on the top bar, soft colour glow behind pages, multicolour mesh banners on home pages, gradient stat tiles, colour-coded meals (breakfast amber, lunch green, snacks pink, dinner indigo), tinted card and table headers, gradient avatars |
+| Colourful portals | Admin, warden, canteen, staff and asset portals: gradient sidebar in each portal's colours with a different colour per menu icon and a gradient active item, multicolour strip on the top bar, soft colour glow behind pages, multicolour mesh banners on home pages, gradient stat tiles, colour-coded meals (breakfast amber, lunch green, snacks pink, dinner indigo), tinted card and table headers, gradient avatars |
 | Student app design | Built like a phone app ("Aurora"): aurora glow and large titles, a floating dark tab bar with a raised Meal QR button, screens that slide in; Home with a live meal card (countdown and progress), quick actions, leave status, today's meals as a timeline, tomorrow's booking as toggle tiles and a room card; Meal QR as a boarding-pass ticket; meal history with an attendance ring; leave with a status tracker and type chips; Profile as a student ID card with settings-style rows. On a computer it shows in a phone-width column |
 | Themes | Every portal has its own colour theme, used on its sign-in page and throughout the portal: Admin emerald & gold, Warden midnight indigo & amber, Canteen espresso, tomato & turmeric, Hostel staff ocean teal & coral, Asset Desk slate & copper, Student aurora violet & lime, Parent dawn blue & rose |
 | Paging | Every growing list is split into pages with "Showing 16–30 of 135", numbered page links (Previous / Page x of y on phones), and keeps the current search, tab and filters: students, activity log, leave (to decide, upcoming, history), message log, WhatsApp to send, alerts, staff, meal details, stock, items, suppliers, purchases, item stock history, gate lists (leaving / outside now), and student and parent leave history |
@@ -163,7 +163,7 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 
 ### 5. Leave & In/Out Tracking
 - Student submits leave from the PWA ("going home"), with dates, reason and destination
-- Parent notified and can view the request in the parent portal (optional parent acknowledgement)
+- Parent notified and can view the request in the parent app (optional parent acknowledgement)
 - Admin approves / rejects; student and parent notified
 - Approved leave auto-marks meals as **not available** for the leave period
 - Warden / Admin records **check-out** and **check-in** date-time; parent notified
@@ -212,7 +212,8 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 - Room details, roommates, warden contact, notices
 - Complaints with photos, a progress tracker and Fixed / Not fixed confirmation
 
-### 11. Parent Portal (Web)
+### 11. Parent App (PWA)
+- Installable phone app built like the student app: tab bar with Home, Leave, Meals, Alerts and Profile
 - Login with email + password or email OTP
 - Child's status (in hostel / on leave / checked out), leave requests and approvals
 - Check-out / check-in times, meal attendance, alert history
@@ -453,7 +454,7 @@ npm start                  # or: pm2 start npm --name hostel -- start
 | 1. Foundation ✅ | Auth & users, hostel setup, students, room allocation, settings |
 | 2. Food operations ✅ | Warden headcount, student PWA, dynamic QR & scanner, meal reports |
 | 3. Canteen ✅ | Inventory, bill upload, stock dashboard, production & waste |
-| 4. Leave & parents ✅ | Leave workflow, check-out / check-in, parent portal, email + WhatsApp click-to-chat |
+| 4. Leave & parents ✅ | Leave workflow, check-out / check-in, parent app, email + WhatsApp click-to-chat |
 | 5. Insights & hardening ✅ | Reports with Excel / PDF, student Excel import, activity log, automatic backups, security headers |
 
 ---

@@ -60,7 +60,7 @@ export const PORTALS: Record<
     identifierHint: "college email or mobile",
   },
   parent: {
-    title: "Parent Portal",
+    title: "Parent App",
     who: "parents and guardians",
     theme: "Dawn blue",
     headline: ["Know your child is", "safe and well fed."],

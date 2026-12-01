@@ -157,7 +157,7 @@ export function emailHtml(college: string, subject: string, body: string, link?:
     <tr><td style="padding:28px">
       <h1 style="margin:0 0 12px;font-size:20px;color:#0d1b18">${esc(subject)}</h1>
       <p style="margin:0;font-size:15px;line-height:1.6;white-space:pre-line">${esc(body)}</p>
-      ${link && base ? `<p style="margin:24px 0 0"><a href="${esc(base + link)}" style="background:#157256;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px">Open the parent portal</a></p>` : ""}
+      ${link && base ? `<p style="margin:24px 0 0"><a href="${esc(base + link)}" style="background:#157256;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px">Open the parent app</a></p>` : ""}
     </td></tr>
     <tr><td style="padding:16px 28px;border-top:1px solid #e6e2d8;color:#6a746f;font-size:12px">This is an automatic message from the hostel office. Please do not reply to this email.</td></tr>
   </table></td></tr></table></body></html>`;

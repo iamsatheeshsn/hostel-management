@@ -1,20 +1,29 @@
 import type { Metadata } from "next";
-import { CircleSlash, Info, UtensilsCrossed, X } from "lucide-react";
+import { Info, TrendingDown, TrendingUp } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { addDays, formatTime, getMeals, localDate, MEAL_ABBR } from "@/lib/meals";
 import { myChildren, pickChild } from "@/lib/parent";
-import { mealDay } from "@/lib/student";
+import { mealDay, type DayMeal, type MealState } from "@/lib/student";
 import { cn, formatDate } from "@/lib/utils";
-import { Card, CardHeader } from "@/components/ui/card";
-import { MEAL_STATE, MealDot } from "@/components/meal-chip";
 import { MEAL_COLORS } from "@/components/meal-stats";
-import { MEAL_ICON } from "@/components/student/ui";
+import { AppCard, LargeTitle, MEAL_ICON, SectionLabel } from "@/components/student/ui";
 import { StudentPhoto } from "@/components/student-photo";
 import { ChildSwitcher } from "../child-switcher";
 
 export const metadata: Metadata = { title: "Meals" };
 
-const STATE_CHIP: Record<string, string> = {
+/** Square for one meal in the day-by-day grid. */
+const DOT: Record<MealState, { cls: string; label: string }> = {
+  served: { cls: "bg-brand-600 text-white shadow-sm shadow-brand-600/30", label: "Taken" },
+  serving: { cls: "bg-saffron-400 text-ink-950", label: "Serving now" },
+  booked: { cls: "bg-white text-brand-600 ring-2 ring-brand-200", label: "Booked" },
+  missed: { cls: "bg-rose-50 text-rose-500 ring-2 ring-rose-200", label: "Missed" },
+  skipped: { cls: "bg-stone-100 text-stone-300", label: "Not booked" },
+  unmarked: { cls: "bg-stone-100 text-stone-300", label: "Not marked yet" },
+};
+
+/** Status pill for today's meals. */
+const STATE_CHIP: Record<MealState, string> = {
   served: "bg-brand-600 text-white",
   serving: "bg-saffron-400 text-ink-900",
   booked: "bg-brand-50 text-brand-700 ring-1 ring-brand-200",
@@ -23,7 +32,11 @@ const STATE_CHIP: Record<string, string> = {
   unmarked: "bg-stone-100 text-stone-500",
 };
 
-/** A child's meals over the last 14 days, as the parent sees them. */
+const takenOf = (list: DayMeal[]) => list.filter((m) => m.state === "served").length;
+const missedOf = (list: DayMeal[]) => list.filter((m) => m.state === "missed").length;
+const shortTime = (servedAt: string) => formatTime(servedAt.slice(11, 16)).replace(/\s?(AM|PM)$/i, "");
+
+/** A child's meals over the last 14 days, as the parent sees them in the Parent App. */
 export default async function ParentMeals({ searchParams }: { searchParams: Promise<{ child?: string }> }) {
   const session = await requireRole("parent");
   const kids = await myChildren(session.uid);
@@ -35,191 +48,235 @@ export default async function ParentMeals({ searchParams }: { searchParams: Prom
   const first = child.full_name.split(" ")[0];
 
   const all = days.flatMap((d) => d.meals);
-  const taken = all.filter((m) => m.state === "served").length;
-  const missed = all.filter((m) => m.state === "missed").length;
+  const taken = takenOf(all);
+  const missed = missedOf(all);
   const notBooked = all.filter((m) => m.state === "skipped").length;
-  const rate = taken + missed ? Math.round((taken / (taken + missed)) * 100) : null;
+  const booked = taken + missed;
+  const rate = booked ? Math.round((taken / booked) * 100) : null;
   const todayMeals = days[0].meals;
+  const thisWeek = takenOf(days.slice(0, 7).flatMap((d) => d.meals));
+  const lastWeek = takenOf(days.slice(7).flatMap((d) => d.meals));
 
   // How each meal went over the 14 days
   const byMeal = meals.map((m) => {
     const list = days.map((d) => d.meals.find((x) => x.code === m.code)!).filter(Boolean);
-    const t = list.filter((x) => x.state === "served").length;
-    const mi = list.filter((x) => x.state === "missed").length;
+    const t = takenOf(list);
+    const mi = missedOf(list);
     return { ...m, taken: t, missed: mi, booked: t + mi };
   });
+  const mostMissed = [...byMeal].sort((a, b) => b.missed - a.missed)[0];
 
+  const short = (d: string) => formatDate(d, { day: "numeric", month: "short" });
   const weeks = [
-    { title: "This week", sub: "Last 7 days", days: days.slice(0, 7) },
-    { title: "The week before", sub: `${formatDate(days[13].date, { day: "numeric", month: "short" })} – ${formatDate(days[7].date, { day: "numeric", month: "short" })}`, days: days.slice(7) },
+    { title: "This week", sub: "Last 7 days", list: days.slice(0, 7) },
+    { title: "Last week", sub: `${short(days[13].date)} – ${short(days[7].date)}`, list: days.slice(7) },
   ];
 
-  const r = 52;
+  const r = 42;
   const c = 2 * Math.PI * r;
 
   return (
     <div className="space-y-6">
       <ChildSwitcher children={kids} current={child.id} path="/parent/meals" />
 
-      {/* Header */}
-      <section className="hero-mesh relative isolate animate-fade-up overflow-clip rounded-[28px] px-6 py-6 text-white shadow-[0_24px_50px_-24px] shadow-brand-900/50 sm:px-8 sm:py-7">
-        <div className="mesh-grid pointer-events-none absolute inset-0 -z-10" aria-hidden />
-        <div className="pointer-events-none absolute -right-16 -top-20 -z-10 size-72 rounded-full border border-white/[0.07]" aria-hidden />
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 flex-1 items-center gap-5">
-            <StudentPhoto id={child.id} name={child.full_name} v={child.photo_v} size="xl" square className="shrink-0 shadow-xl ring-4 ring-white/70" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-white/70">Last 14 days</p>
-              <h1 className="font-display text-3xl font-medium tracking-tight sm:text-[38px]">{first}&apos;s meals</h1>
-              <p className="mt-1 max-w-md text-sm text-white/70">Recorded when the meal QR is scanned at the canteen counter.</p>
-            </div>
-          </div>
+      <LargeTitle title={`${first}'s meals`} sub="The last 14 days" />
 
-          <div className="flex shrink-0 flex-wrap items-center gap-5 sm:flex-nowrap">
-            {/* Attendance ring */}
-            <div className="relative size-32 shrink-0">
-              <svg viewBox="0 0 120 120" className="size-32 -rotate-90">
-                <circle cx="60" cy="60" r={r} className="fill-none stroke-white/15" strokeWidth="11" />
-                <circle cx="60" cy="60" r={r} className="fill-none stroke-saffron-300" strokeWidth="11" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - (rate ?? 0) / 100)} />
-              </svg>
-              <div className="absolute inset-0 grid place-items-center text-center">
-                <div>
-                  <p className="num font-display text-3xl font-semibold leading-none">{rate === null ? "—" : `${rate}%`}</p>
-                  <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/60">of booked</p>
-                </div>
-              </div>
-            </div>
-            <div className="grid basis-full grid-cols-3 gap-2 sm:w-80 sm:basis-auto">
-              {[
-                { label: "Taken", value: taken, icon: UtensilsCrossed, cls: "text-saffron-300" },
-                { label: "Missed", value: missed, icon: X, cls: missed ? "text-rose-200" : "text-white" },
-                { label: "Not booked", value: notBooked, icon: CircleSlash, cls: "text-white/80" },
-              ].map((s) => (
-                <div key={s.label} className="rounded-2xl bg-black/15 px-3 py-3 text-center ring-1 ring-white/10">
-                  <s.icon className={cn("mx-auto size-4", s.cls)} />
-                  <p className={cn("num mt-1 text-2xl font-semibold leading-none", s.cls)}>{s.value}</p>
-                  <p className="mt-1 text-[10.5px] font-semibold text-white/60">{s.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {/* Summary */}
+      <section className="relative overflow-clip rounded-[30px] bg-gradient-to-br from-brand-500 via-brand-700 to-ink-900 p-5 text-white shadow-[0_24px_48px_-20px] shadow-brand-700/70">
+        <div className="grain absolute inset-0 opacity-70" aria-hidden />
+        <div className="relative flex items-center gap-3">
+          <StudentPhoto id={child.id} name={child.full_name} v={child.photo_v} size="sm" className="shrink-0 ring-2 ring-white/70" />
+          <p className="min-w-0 flex-1 text-[14.5px] font-semibold leading-snug">
+            {booked ? (
+              <>
+                {first} ate <span className="text-saffron-300">{taken}</span> of {booked} booked meal{booked === 1 ? "" : "s"}
+              </>
+            ) : (
+              `${first} had no booked meals in the last 14 days`
+            )}
+          </p>
         </div>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-6">
-          {/* 14 days, by week */}
-          {weeks.map((w) => (
-            <Card key={w.title} className="overflow-hidden">
-              <CardHeader title={w.title} description={w.sub} />
+        <div className="relative mt-4 flex items-center gap-5">
+          <div className="relative size-[108px] shrink-0">
+            <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+              <circle cx="50" cy="50" r={r} className="fill-none stroke-white/15" strokeWidth="10" />
+              <circle cx="50" cy="50" r={r} className="fill-none stroke-saffron-300" strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - (rate ?? 0) / 100)} />
+            </svg>
+            <div className="absolute inset-0 grid place-items-center text-center">
               <div>
-                <div>
-                  <div className="grid grid-cols-[minmax(0,1fr)_repeat(4,2.25rem)_2.25rem] sm:grid-cols-[1fr_repeat(4,3.25rem)_3.5rem] gap-1.5 border-b border-line bg-canvas/60 px-4 py-2.5 text-center text-[9.5px] font-bold uppercase text-muted sm:gap-2 sm:px-5 sm:text-[10.5px] sm:tracking-wider">
-                    <span className="text-left">Day</span>
-                    {meals.map((m) => (
-                      <span key={m.code}>{MEAL_ABBR[m.code]}</span>
-                    ))}
-                    <span>Taken</span>
-                  </div>
-                  {w.days.map((d) => {
-                    const t = d.meals.filter((m) => m.state === "served").length;
-                    const b = d.meals.filter((m) => m.state === "served" || m.state === "missed").length;
-                    const quiet = !d.meals.some((m) => ["served", "missed", "booked", "serving"].includes(m.state));
-                    return (
-                      <div key={d.date} className={cn("grid grid-cols-[minmax(0,1fr)_repeat(4,2.25rem)_2.25rem] sm:grid-cols-[1fr_repeat(4,3.25rem)_3.5rem] items-center gap-1.5 border-b border-line px-4 py-2 last:border-0 sm:gap-2 sm:px-5", d.date === today && "bg-brand-50/40")}>
-                        <span className={cn("text-sm font-semibold", quiet ? "text-muted" : "text-body")}>
-                          {d.date === today ? (
-                            "Today"
-                          ) : (
-                            <>
-                              <span className="sm:hidden">{formatDate(d.date, { weekday: "short", day: "numeric" })}</span>
-                              <span className="hidden sm:inline">{formatDate(d.date, { weekday: "short", day: "numeric", month: "short" })}</span>
-                            </>
-                          )}
-                        </span>
-                        {d.meals.map((m) => (
-                          <span key={m.code} className={cn("flex justify-center", quiet && "opacity-60")}>
-                            <MealDot state={m.state} title={`${m.name}: ${MEAL_STATE[m.state].label}${m.servedAt ? ` at ${formatTime(m.servedAt.slice(11, 16))}` : ""}`} />
-                          </span>
-                        ))}
-                        <span className={cn("text-center text-xs font-bold", !b ? "text-muted" : t === b ? "text-brand-700" : "text-rose-600")}>{b ? `${t}/${b}` : "—"}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <p className="num font-display text-[26px] font-semibold leading-none">{rate === null ? "—" : `${rate}%`}</p>
+                <p className="mt-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white/65">of booked</p>
               </div>
-            </Card>
-          ))}
-          <div className="flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs text-muted">
-            {(["served", "missed", "booked", "skipped"] as const).map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <span className={cn("size-3 rounded", MEAL_STATE[k].cls)} /> {MEAL_STATE[k].label}
-              </span>
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            {[
+              { label: "Taken", n: taken, cls: "bg-saffron-300" },
+              { label: "Booked but missed", n: missed, cls: "bg-rose-400" },
+              { label: "Not booked", n: notBooked, cls: "bg-white/40" },
+            ].map((s) => (
+              <div key={s.label} className="flex items-center gap-2.5">
+                <span className={cn("size-2.5 rounded-full", s.cls)} />
+                <span className="flex-1 truncate text-[13px] text-white/75">{s.label}</span>
+                <span className={cn("num text-base font-semibold", s.label === "Booked but missed" && s.n > 0 && "text-rose-200")}>{s.n}</span>
+              </div>
             ))}
           </div>
         </div>
-
-        <div className="min-w-0 space-y-6">
-          {/* Today */}
-          <Card className="overflow-hidden">
-            <CardHeader title="Today" description={formatDate(today, { weekday: "long", day: "numeric", month: "long" })} />
-            <ul className="space-y-2 p-4">
-              {todayMeals.map((m) => {
-                const Icon = MEAL_ICON[m.code] ?? MEAL_STATE[m.state].icon;
-                const col = MEAL_COLORS[m.code] ?? MEAL_COLORS.lunch;
-                return (
-                  <li key={m.code} className={cn("flex items-center gap-3 rounded-2xl px-3 py-2.5 ring-1", col.soft, col.ring)}>
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-md", col.tile)}>
-                      <Icon className="size-[18px]" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-body">{m.name}</span>
-                      <span className="block text-xs text-muted">
-                        {formatTime(m.start_time)} – {formatTime(m.end_time)}
-                      </span>
-                    </span>
-                    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", STATE_CHIP[m.state])}>
-                      {m.state === "served" && m.servedAt ? `Taken ${formatTime(m.servedAt.slice(11, 16))}` : MEAL_STATE[m.state].label}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-
-          {/* By meal */}
-          <Card className="overflow-hidden">
-            <CardHeader title="By meal" description="Booked meals taken in the last 14 days" />
-            <ul className="space-y-4 p-5">
-              {byMeal.map((m) => {
-                const pct = m.booked ? Math.round((m.taken / m.booked) * 100) : 0;
-                const col = MEAL_COLORS[m.code] ?? MEAL_COLORS.lunch;
-                return (
-                  <li key={m.code}>
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="font-semibold text-body">{m.name}</span>
-                      <span className="text-xs text-muted">
-                        <b className="text-body">{m.taken}</b> of {m.booked} taken{m.missed ? ` · ${m.missed} missed` : ""}
-                      </span>
-                    </div>
-                    <div className={cn("mt-1.5 h-2.5 overflow-hidden rounded-full", col.soft)}>
-                      <div className={cn("h-full rounded-full bg-gradient-to-r", col.bar ?? col.tile)} style={{ width: `${pct}%` }} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-
-          <p className="flex items-start gap-2 rounded-2xl bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted ring-1 ring-line">
-            <Info className="mt-0.5 size-3.5 shrink-0 text-brand-600" />
-            <span>
-              You get a message when {first} misses a booked meal. &ldquo;Not booked&rdquo; means {first} was away or chose not to eat that meal; meals during
-              approved leave are marked not booked automatically.
-            </span>
+        <div className="relative mt-4 flex items-center gap-2.5 rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
+          {thisWeek >= lastWeek ? <TrendingUp className="size-5 shrink-0 text-emerald-300" /> : <TrendingDown className="size-5 shrink-0 text-rose-300" />}
+          <p className="min-w-0 flex-1 text-[12.5px] text-white/75">
+            <b className="num text-white">{thisWeek}</b> meal{thisWeek === 1 ? "" : "s"} taken this week, against <b className="num text-white">{lastWeek}</b> the week before
           </p>
         </div>
+      </section>
+
+      {/* Today */}
+      <section>
+        <SectionLabel action={<span className="text-xs font-semibold text-muted">{formatDate(today, { weekday: "long", day: "numeric", month: "short" })}</span>}>Today</SectionLabel>
+        <AppCard className="space-y-2 p-3">
+          {todayMeals.map((m) => {
+            const Icon = MEAL_ICON[m.code] ?? MEAL_ICON.lunch;
+            const col = MEAL_COLORS[m.code] ?? MEAL_COLORS.lunch;
+            return (
+              <div key={m.code} className={cn("flex min-h-[60px] items-center gap-3 rounded-[20px] px-3 py-2.5 ring-1", col.soft, col.ring)}>
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-[14px] bg-gradient-to-br text-white shadow-sm", col.tile)}>
+                  <Icon className="size-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-body">{m.name}</span>
+                  <span className="block text-xs text-muted">
+                    {formatTime(m.start_time)} – {formatTime(m.end_time)}
+                  </span>
+                </span>
+                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", STATE_CHIP[m.state])}>
+                  {m.state === "served" && m.servedAt ? `Taken ${formatTime(m.servedAt.slice(11, 16))}` : DOT[m.state].label}
+                </span>
+              </div>
+            );
+          })}
+        </AppCard>
+      </section>
+
+      {/* By meal */}
+      <section>
+        <SectionLabel>By meal</SectionLabel>
+        <AppCard className="space-y-3.5 p-4">
+          {byMeal.map((m) => {
+            const Icon = MEAL_ICON[m.code] ?? MEAL_ICON.lunch;
+            const col = MEAL_COLORS[m.code] ?? MEAL_COLORS.lunch;
+            const p = m.booked ? Math.round((m.taken / m.booked) * 100) : 0;
+            return (
+              <div key={m.code} className="flex items-center gap-3">
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-sm", col.tile)}>
+                  <Icon className="size-[18px]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-semibold text-body">{m.name}</span>
+                    <span className="text-xs text-muted">
+                      {m.booked ? (
+                        <>
+                          <b className="text-body">{m.taken}</b> of {m.booked} taken
+                          {m.missed ? <span className="text-rose-500"> · {m.missed} missed</span> : ""}
+                        </>
+                      ) : (
+                        "Not booked"
+                      )}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
+                    <div className={cn("h-full rounded-full bg-gradient-to-r", col.bar)} style={{ width: `${p}%` }} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {mostMissed && mostMissed.missed > 0 && (
+            <p className="rounded-2xl bg-rose-50 px-3 py-2 text-[12.5px] text-rose-700 ring-1 ring-rose-100">
+              {first} misses <b>{mostMissed.name.toLowerCase()}</b> most often: {mostMissed.missed} time{mostMissed.missed === 1 ? "" : "s"} in the last 14 days.
+            </p>
+          )}
+        </AppCard>
+      </section>
+
+      {/* Day by day, a week at a time */}
+      {weeks.map((w) => (
+        <section key={w.title}>
+          <SectionLabel
+            action={
+              <span className="text-xs font-semibold text-muted">
+                {w.sub} · {takenOf(w.list.flatMap((d) => d.meals))} taken
+              </span>
+            }
+          >
+            {w.title}
+          </SectionLabel>
+          <AppCard className="overflow-hidden">
+            <div className="grid grid-cols-[3.25rem_repeat(4,1fr)_2.25rem] items-center gap-1 border-b border-line/80 bg-canvas/60 px-3 py-2.5">
+              <span />
+              {meals.map((m) => {
+                const Icon = MEAL_ICON[m.code] ?? MEAL_ICON.lunch;
+                return (
+                  <span key={m.code} className="flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                    <Icon className="size-3.5" />
+                    {MEAL_ABBR[m.code] ?? m.name}
+                  </span>
+                );
+              })}
+              <span />
+            </div>
+            <ul className="divide-y divide-line/70">
+              {w.list.map((d) => {
+                const isToday = d.date === today;
+                const t = takenOf(d.meals);
+                const b = t + missedOf(d.meals);
+                return (
+                  <li key={d.date} className={cn("grid grid-cols-[3.25rem_repeat(4,1fr)_2.25rem] items-center gap-1 px-3 py-2.5", isToday && "bg-brand-50/60")}>
+                    <span className={cn("grid w-11 place-items-center rounded-2xl py-1 leading-none", isToday ? "bg-brand-600 text-white" : "bg-canvas text-body")}>
+                      <span className={cn("text-[9.5px] font-bold uppercase", isToday ? "text-white/80" : "text-muted")}>{isToday ? "Today" : formatDate(d.date, { weekday: "short" })}</span>
+                      <span className="num mt-0.5 font-display text-lg font-semibold">{formatDate(d.date, { day: "numeric" })}</span>
+                    </span>
+                    {d.meals.map((m) => {
+                      const Icon = MEAL_ICON[m.code] ?? MEAL_ICON.lunch;
+                      return (
+                        <span key={m.code} className="flex flex-col items-center gap-0.5">
+                          <span
+                            title={`${m.name}: ${DOT[m.state].label}${m.servedAt ? ` at ${formatTime(m.servedAt.slice(11, 16))}` : ""}`}
+                            className={cn("grid size-9 place-items-center rounded-[14px]", DOT[m.state].cls)}
+                          >
+                            <Icon className="size-4" />
+                          </span>
+                          {m.state === "served" && m.servedAt && <span className="text-[9px] font-semibold text-muted">{shortTime(m.servedAt)}</span>}
+                        </span>
+                      );
+                    })}
+                    <span className={cn("text-center text-[11px] font-bold", !b ? "text-stone-300" : t === b ? "text-brand-600" : "text-rose-500")}>{b ? `${t}/${b}` : "–"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </AppCard>
+        </section>
+      ))}
+
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted">
+        {(["served", "booked", "missed", "skipped"] as const).map((s) => (
+          <span key={s} className="flex items-center gap-1.5">
+            <span className={cn("size-3.5 rounded-[5px]", DOT[s].cls, s === "skipped" && "ring-1 ring-stone-200")} /> {DOT[s].label}
+          </span>
+        ))}
       </div>
+
+      <AppCard className="flex items-start gap-3 p-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-brand-100 text-brand-700">
+          <Info className="size-[18px]" />
+        </span>
+        <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-muted">
+          Meals are recorded when {first} scans the meal QR at the canteen counter. You get a message when {first} misses a booked meal. &ldquo;Not booked&rdquo; means{" "}
+          {first} was away or chose not to eat that meal; meals during approved leave are marked not booked automatically.
+        </p>
+      </AppCard>
     </div>
   );
 }

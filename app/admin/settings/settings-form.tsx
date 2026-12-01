@@ -61,7 +61,7 @@ export function SettingsForm({ settings, meals }: { settings: Record<string, str
         </label>
       </Section>
 
-      <Section icon={<BellRing className="size-5" />} title="Alerts to parents" description="Email is always sent automatically when SMTP is set up. Every alert also appears in the parent portal.">
+      <Section icon={<BellRing className="size-5" />} title="Alerts to parents" description="Email is always sent automatically when SMTP is set up. Every alert also appears in the parent app.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="WhatsApp" htmlFor="whatsapp_mode" error={e.whatsapp_mode} hint="Automatic sending needs a WhatsApp Business API account">
             <Select id="whatsapp_mode" name="whatsapp_mode" defaultValue={settings.whatsapp_mode || "click_to_chat"}>

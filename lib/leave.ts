@@ -76,7 +76,7 @@ export async function submitLeave(studentId: number, userId: number, v: { type: 
     toParent: settings.notify_leave !== "0",
     toAdmins: true,
     subject: `${name} has requested leave`,
-    text: `${name} has asked for leave (${typeLabel}) from ${fmtDT(v.fromAt)} to ${fmtDT(v.toAt)}.\nReason: ${v.reason}${v.destination ? `\nGoing to: ${v.destination}` : ""}\n\nThe hostel office will approve or reject it. You can see it in the parent portal.`,
+    text: `${name} has asked for leave (${typeLabel}) from ${fmtDT(v.fromAt)} to ${fmtDT(v.toAt)}.\nReason: ${v.reason}${v.destination ? `\nGoing to: ${v.destination}` : ""}\n\nThe hostel office will approve or reject it. You can see it in the parent app.`,
     links: { parent: "/parent/leave", staff: "/admin/leave" },
     dedupe: `leave_submitted:${r.insertId}`,
   });

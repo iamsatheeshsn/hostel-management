@@ -24,7 +24,7 @@ const CONTENT: Record<Exclude<Role, "admin" | "staff" | "asset">, { title: strin
     ],
   },
   parent: {
-    title: "Parent portal",
+    title: "Parent app",
     intro: "Soon you will see your child's leave requests, meals and alerts here.",
     items: [
       { icon: ClipboardCheck, label: "Leave requests", hint: "Requests and approvals." },
