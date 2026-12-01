@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Clock, GraduationCap, HeartHandshake, KeyRound, Lock, Mail, Phone, Power, Search, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, GraduationCap, HeartHandshake, KeyRound, Lock, LogIn, Mail, Phone, Power, Search, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { query } from "@/lib/db";
 import { requirePage, rolePerms, type RoleRow } from "@/lib/rbac";
-import { allows, modulesFor, PORTAL_LABEL, ROLE_DOT, type Portal } from "@/lib/rbac-catalog";
+import { ACT_LABEL, ACTS, actsFor, allows, MODULES, modulesFor, PORTAL_LABEL, ROLE_DOT, type Access, type Act, type ModuleDef, type Portal } from "@/lib/rbac-catalog";
 import { cn, formatDate } from "@/lib/utils";
 import { ConfirmButton } from "@/components/ui/confirm";
 import { Card } from "@/components/ui/card";
@@ -349,110 +350,287 @@ async function AccountsTab({
 async function RolesTab({ roles, selectedId, canManage, inUse }: { roles: RoleInfo[]; selectedId: number | null; canManage: boolean; inUse: boolean }) {
   const role = roles.find((r) => r.id === selectedId) ?? roles[0];
   if (!role) return null;
-  const perms = role.system_key === "admin" ? {} : await rolePerms(role as RoleRow);
+  // Every role's permissions, for the selected role and the comparison
+  const allPerms = new Map<number, Access["perms"]>(
+    await Promise.all(
+      roles.map(
+        async (r) =>
+          [r.id, r.system_key === "admin" ? Object.fromEntries(modulesFor(r.portal).map((m) => [m.key, actsFor(m.key, r.portal)])) : await rolePerms(r as RoleRow)] as const
+      )
+    )
+  );
+  const perms = role.system_key === "admin" ? {} : (allPerms.get(role.id) ?? {});
   const members = await query<{ id: number; name: string; photo_v: number | null }>(
     `SELECT u.id, u.name, ${USER_PHOTO_V("u")} AS photo_v FROM users u
       WHERE u.status = 'active' AND (u.role_id = ? OR (u.role_id IS NULL AND ? IS NOT NULL AND u.role = ?)) ORDER BY u.name LIMIT 12`,
     [role.id, role.system_key, role.system_key]
   );
-  const screens = role.system_key === "admin" ? modulesFor(role.portal).length : Object.keys(perms).length;
+  const mods = modulesFor(role.portal);
+  const granted = allPerms.get(role.id) ?? {};
+  const screens = mods.filter((m) => granted[m.key]?.length).length;
+  const actStats = ACTS.map((a) => {
+    const avail = mods.filter((m) => actsFor(m.key, role.portal).includes(a)).length;
+    const on = mods.filter((m) => granted[m.key]?.includes(a)).length;
+    return { act: a, avail, on };
+  });
   const builtIn = roles.filter((r) => r.system_key);
   const custom = roles.filter((r) => !r.system_key);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)]">
-      {/* Role list */}
-      <aside className="space-y-5">
-        <RoleList title="Built-in roles" roles={builtIn} selected={role.id} />
-        <RoleList title="Custom roles" roles={custom} selected={role.id} empty={canManage ? "Create roles such as Accountant or Assistant warden with just the screens they need." : "No custom roles yet."} />
-        <Card className="hidden overflow-hidden p-0 xl:block">
-          <div className="bg-gradient-to-br from-brand-50 via-white to-saffron-50 p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-              <Sparkles className="size-4 text-brand-600" /> How roles work
-            </p>
-            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-              <li>Each person has one role. Their menus, pages and buttons follow its ticks.</li>
-              <li>A role signs in through one portal; that decides which screens it can be given.</li>
-              <li>Changes apply from the next page a person opens. Every change is in the Activity log.</li>
-            </ul>
-          </div>
-        </Card>
-      </aside>
-
-      {/* Selected role */}
-      <div className="min-w-0 space-y-6">
-        {inUse && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> This role still has people. Give them another role on the Accounts tab, then delete it.
-          </div>
-        )}
-        <Card className="overflow-hidden p-0">
-          <div className="relative overflow-hidden border-b border-line px-5 py-5 sm:px-6">
-            <div className={cn("pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-[0.12] blur-2xl", ROLE_DOT[role.color] ?? ROLE_DOT.slate)} aria-hidden />
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex min-w-0 items-start gap-4">
-                <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow-lg ring-4 ring-white", ROLE_DOT[role.color] ?? ROLE_DOT.slate)}>
-                  {role.system_key === "admin" ? <Lock className="size-6" /> : <KeyRound className="size-6" />}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-2xl font-semibold text-ink-900">{role.name}</h2>
-                    <Badge tone={role.system_key ? "slate" : "violet"}>{role.system_key ? "Built-in" : "Custom"}</Badge>
-                  </div>
-                  <p className="mt-1 max-w-2xl text-sm text-muted">{role.description || "No description yet."}</p>
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                    <Chip>Signs in to the {PORTAL_LABEL[role.portal]}</Chip>
-                    <Chip>
-                      <span className="num font-semibold text-body">{screens}</span> screen{screens === 1 ? "" : "s"}
-                    </Chip>
-                    <Chip>
-                      <span className="num font-semibold text-body">{role.members}</span> {role.members === 1 ? "person" : "people"}
-                    </Chip>
-                  </div>
-                </div>
-              </div>
-              {canManage && (
-                <div className="flex shrink-0 gap-2">
-                  <RoleDialogButton role={role} roles={roles} />
-                  {!role.system_key && (
-                    <ConfirmButton
-                      action={deleteRoleAction}
-                      fields={{ id: role.id }}
-                      title={`Delete ${role.name}?`}
-                      message={role.members ? "Give its people another role first." : "The role and its permissions are removed. Nobody has this role."}
-                      confirmLabel="Delete role"
-                      disabled={role.members > 0}
-                      className={buttonClass("secondary", "sm", "text-rose-600 hover:border-rose-300 hover:text-rose-700")}
-                    >
-                      Delete
-                    </ConfirmButton>
-                  )}
-                </div>
+    <div className="space-y-6">
+      {/* Role picker on smaller screens: one scrolling strip */}
+      <nav className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:hidden" aria-label="Roles">
+        {roles.map((r) => {
+          const active = r.id === role.id;
+          return (
+            <Link
+              key={r.id}
+              href={`/admin/users?tab=roles&role=${r.id}`}
+              className={cn(
+                "flex shrink-0 items-center gap-2.5 rounded-2xl border py-2 pl-2 pr-3.5 transition",
+                active ? "border-brand-300 bg-white shadow-card ring-2 ring-brand-500/15" : "border-line/80 bg-white/70 hover:bg-white"
               )}
+            >
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl text-white", ROLE_DOT[r.color] ?? ROLE_DOT.slate)}>
+                {r.system_key === "admin" ? <Lock className="size-3.5" /> : <span className="text-xs font-bold">{r.name.slice(0, 1).toUpperCase()}</span>}
+              </span>
+              <span className="leading-tight">
+                <span className={cn("block whitespace-nowrap text-sm font-semibold", active ? "text-ink-900" : "text-body")}>{r.name}</span>
+                <span className="block whitespace-nowrap text-[11px] text-muted">
+                  {r.members} {r.members === 1 ? "person" : "people"}
+                  {!r.system_key && " · custom"}
+                </span>
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="grid gap-6 xl:grid-cols-[290px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Role list (wide screens) */}
+        <aside className="hidden space-y-5 xl:block">
+          <RoleList title="Built-in roles" roles={builtIn} selected={role.id} />
+          <RoleList title="Custom roles" roles={custom} selected={role.id} empty={canManage ? "Create roles such as Accountant or Assistant warden with just the screens they need." : "No custom roles yet."} />
+          <Card className="overflow-hidden p-0">
+            <div className="bg-gradient-to-br from-brand-50 via-white to-saffron-50 p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                <Sparkles className="size-4 text-brand-600" /> How roles work
+              </p>
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
+                <li>Each person has one role. Their menus, pages and buttons follow its ticks.</li>
+                <li>A role signs in through one portal; that decides which screens it can be given.</li>
+                <li>Changes apply from the next page a person opens. Every change is in the Activity log.</li>
+              </ul>
             </div>
-            {members.length > 0 && (
-              <div className="relative mt-4 flex items-center gap-3">
-                <div className="flex -space-x-2">
-                  {members.slice(0, 8).map((m) => (
-                    <span key={m.id} title={m.name} className="rounded-full ring-2 ring-white">
-                      <UserPhoto id={m.id} name={m.name} v={m.photo_v} size="sm" />
-                    </span>
-                  ))}
+          </Card>
+        </aside>
+
+        {/* Selected role */}
+        <div className="min-w-0 space-y-6">
+          {inUse && (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> This role still has people. Give them another role on the Accounts tab, then delete it.
+            </div>
+          )}
+          <Card className="overflow-hidden p-0">
+            <div className="relative overflow-hidden border-b border-line px-5 py-5 sm:px-6">
+              <div className={cn("pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-[0.12] blur-2xl", ROLE_DOT[role.color] ?? ROLE_DOT.slate)} aria-hidden />
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-4">
+                  <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow-lg ring-4 ring-white", ROLE_DOT[role.color] ?? ROLE_DOT.slate)}>
+                    {role.system_key === "admin" ? <Lock className="size-6" /> : <KeyRound className="size-6" />}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-2xl font-semibold text-ink-900">{role.name}</h2>
+                      <Badge tone={role.system_key ? "slate" : "violet"}>{role.system_key ? "Built-in" : "Custom"}</Badge>
+                    </div>
+                    <p className="mt-1 max-w-2xl text-sm text-muted">{role.description || "No description yet."}</p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-muted ring-1 ring-line">
+                      <LogIn className="size-3.5" /> Signs in to the <b className="font-semibold text-body">{PORTAL_LABEL[role.portal]}</b>
+                    </p>
+                  </div>
                 </div>
-                <p className="truncate text-xs text-muted">
-                  {members
-                    .slice(0, 3)
-                    .map((m) => m.name)
-                    .join(", ")}
-                  {role.members > 3 && ` and ${role.members - 3} more`}
-                </p>
+                {canManage && (
+                  <div className="flex shrink-0 gap-2">
+                    <RoleDialogButton role={role} roles={roles} />
+                    {!role.system_key && (
+                      <ConfirmButton
+                        action={deleteRoleAction}
+                        fields={{ id: role.id }}
+                        title={`Delete ${role.name}?`}
+                        message={role.members ? "Give its people another role first." : "The role and its permissions are removed. Nobody has this role."}
+                        confirmLabel="Delete role"
+                        disabled={role.members > 0}
+                        className={buttonClass("secondary", "sm", "text-rose-600 hover:border-rose-300 hover:text-rose-700")}
+                      >
+                        Delete
+                      </ConfirmButton>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <RoleMatrix key={role.id} role={role} initial={perms} editable={canManage} />
-        </Card>
+
+              {/* What this role can do, at a glance */}
+              <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <div className="rounded-2xl bg-ink-900 px-3.5 py-3 text-white">
+                  <p className="text-[11px] font-semibold text-white/60">Screens</p>
+                  <p className="num mt-0.5 text-xl font-semibold leading-none">
+                    {screens}
+                    <span className="text-sm font-medium text-white/50"> / {mods.length}</span>
+                  </p>
+                </div>
+                {actStats.map((s) => (
+                  <div key={s.act} className={cn("rounded-2xl px-3.5 py-3 ring-1", s.avail === 0 ? "bg-canvas/60 ring-line/70" : "bg-white ring-line")}>
+                    <p className="text-[11px] font-semibold text-muted">{ACT_LABEL[s.act]}</p>
+                    {s.avail === 0 ? (
+                      <p className="mt-0.5 text-xs text-ink-300">Not on this portal</p>
+                    ) : (
+                      <>
+                        <p className="num mt-0.5 text-xl font-semibold leading-none text-ink-900">
+                          {s.on}
+                          <span className="text-sm font-medium text-muted"> / {s.avail}</span>
+                        </p>
+                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-canvas">
+                          <div className={cn("h-full rounded-full", ACT_BAR[s.act])} style={{ width: `${(s.on / s.avail) * 100}%` }} />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3">
+                {members.length > 0 ? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex -space-x-2">
+                      {members.slice(0, 8).map((m) => (
+                        <span key={m.id} title={m.name} className="rounded-full ring-2 ring-white">
+                          <UserPhoto id={m.id} name={m.name} v={m.photo_v} size="sm" />
+                        </span>
+                      ))}
+                    </div>
+                    <p className="truncate text-xs text-muted">
+                      {members
+                        .slice(0, 3)
+                        .map((m) => m.name)
+                        .join(", ")}
+                      {role.members > 3 && ` and ${role.members - 3} more`}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted">Nobody has this role yet. Give it to someone on the Accounts tab.</p>
+                )}
+                <Link href={`/admin/users?role=${role.id}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
+                  See {role.members === 1 ? "account" : "accounts"} <ChevronRight className="size-3.5" />
+                </Link>
+              </div>
+            </div>
+            <RoleMatrix key={role.id} role={role} initial={perms} editable={canManage} />
+          </Card>
+        </div>
       </div>
+
+      <CompareRoles roles={roles} perms={allPerms} selected={role.id} />
     </div>
+  );
+}
+
+const ACT_BAR: Record<Act, string> = { view: "bg-sky-500", add: "bg-emerald-500", edit: "bg-amber-500", delete: "bg-rose-500" };
+
+/** Every role side by side: for each screen, how much each role may do there. */
+function CompareRoles({ roles, perms, selected }: { roles: RoleInfo[]; perms: Map<number, Access["perms"]>; selected: number }) {
+  const groups = [...new Set(MODULES.map((m) => m.group))];
+  const level = (r: RoleInfo, m: ModuleDef) => {
+    const avail = m.portals[r.portal];
+    if (!avail) return "na" as const;
+    const got = perms.get(r.id)?.[m.key] ?? [];
+    if (!got.length) return "none" as const;
+    if (got.length === Object.keys(m.acts).length) return "full" as const;
+    return got.length === 1 ? ("view" as const) : ("some" as const);
+  };
+  const CELL = {
+    full: { cls: "bg-emerald-500 text-white", label: "Everything on the screen" },
+    some: { cls: "bg-amber-400 text-white", label: "View and some changes" },
+    view: { cls: "bg-sky-100 text-sky-700 ring-1 ring-sky-200", label: "View only" },
+    none: { cls: "bg-canvas text-ink-300 ring-1 ring-line", label: "No access" },
+    na: { cls: "", label: "Not on this role's portal" },
+  };
+
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div>
+          <h3 className="font-display text-xl font-semibold text-ink-900">All roles at a glance</h3>
+          <p className="text-sm text-muted">What each role can do on every screen. Click a role to change it.</p>
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[11.5px] text-muted">
+          {(["full", "some", "view", "none"] as const).map((k) => (
+            <span key={k} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-3 rounded-[4px]", CELL[k].cls)} /> {CELL[k].label}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="text-ink-300">·</span> Not on its portal
+          </span>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead>
+            <tr className="border-b border-line bg-canvas/50">
+              <th className="sticky left-0 z-[1] bg-[#fbfaf7] px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-muted">Screen</th>
+              {roles.map((r) => (
+                <th key={r.id} className={cn("px-2 py-3 text-center", r.id === selected && "bg-brand-50/70")}>
+                  <Link href={`/admin/users?tab=roles&role=${r.id}`} className="group inline-flex flex-col items-center gap-1">
+                    <span className={cn("size-2.5 rounded-full", ROLE_DOT[r.color] ?? ROLE_DOT.slate)} />
+                    <span className={cn("max-w-[7rem] truncate text-[12px] font-semibold group-hover:text-brand-700", r.id === selected ? "text-ink-900" : "text-body")}>{r.name}</span>
+                    <span className="text-[10px] font-medium text-muted">{PORTAL_LABEL[r.portal]}</span>
+                  </Link>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <Fragment key={g}>
+                <tr>
+                  <td colSpan={roles.length + 1} className="bg-white px-5 pb-1.5 pt-4 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700">
+                    {g}
+                  </td>
+                </tr>
+                {MODULES.filter((m) => m.group === g).map((m) => (
+                  <tr key={m.key} className="border-b border-line/60 last:border-0 hover:bg-canvas/40">
+                    <td className="sticky left-0 z-[1] bg-white px-5 py-2 font-medium text-body">{m.label}</td>
+                    {roles.map((r) => {
+                      const l = level(r, m);
+                      const got = perms.get(r.id)?.[m.key] ?? [];
+                      return (
+                        <td key={r.id} className={cn("px-2 py-2 text-center", r.id === selected && "bg-brand-50/40")}>
+                          {l === "na" ? (
+                            <span className="text-ink-300" title={CELL.na.label}>
+                              ·
+                            </span>
+                          ) : (
+                            <span
+                              title={`${r.name} · ${m.label}: ${l === "none" ? "No access" : got.map((a) => ACT_LABEL[a]).join(", ")}`}
+                              className={cn("mx-auto grid h-6 w-10 place-items-center rounded-lg text-[10px] font-bold", CELL[l].cls)}
+                            >
+                              {l === "none" ? "–" : got.map((a) => ACT_LABEL[a][0]).join("")}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-line bg-canvas/40 px-5 py-2.5 text-[11.5px] text-muted">Letters show what is allowed: V view, A add, E edit, D delete.</p>
+    </Card>
   );
 }
 
@@ -492,9 +670,5 @@ function RoleList({ title, roles, selected, empty }: { title: string; roles: Rol
       )}
     </div>
   );
-}
-
-function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 font-medium text-muted ring-1 ring-line">{children}</span>;
 }
 
