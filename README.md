@@ -2,8 +2,8 @@
 
 A hostel management application for a single college: rooms, student leave and movement, food headcount, QR-based meal serving, canteen stock, food waste, and parent alerts.
 
-- **Web application** for Admin, Warden, Canteen staff, Hostel staff, Asset managers and Parents
-- **Progressive Web App (PWA)** for Students only
+- **Web application** for Admin, Warden, Canteen staff, Hostel staff and Asset managers
+- **Progressive Web Apps (PWAs)** for Students and Parents
 - Built for **one institution**, self-hosted (not SaaS)
 
 > **Status: all five phases built.** Rooms, students (incl. Excel import), staff, night headcount, student app (PWA) with rotating meal QR, canteen scanner, inventory, food waste, leave and check-in / out, parent portal, alerts (email + WhatsApp), reports with Excel / PDF export, activity log and automatic backups. Added since: complaint ticketing (student → warden → technician by email → done with photos → student confirms), Asset Desk (numbered assets in rooms and the kitchen, with QR labels) and student photos on the meal scanner.
@@ -49,7 +49,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Inventory | Stock dashboard by category with low / out-of-stock alerts and "days since bought" for perishables; purchases with several items, auto-filled last rate, **bill photo / PDF upload** (or "no bill" with a reason); admin verification; monthly spend by category; issue to kitchen per meal; spoiled / damaged / expired / count adjustments; full stock history per item; items and suppliers |
 | Food waste | Weekly menu; per-meal entry of prepared vs used kg per dish (pre-filled from the menu) with reason; plate waste; dashboard with today / 7-day totals, week-on-week change, grams wasted per student, 14-day chart by meal, most-wasted dishes and reasons |
 | Leave & movement | Student requests leave in the app (type, dates, reason, destination); parent told at once; admin approves / rejects with a note; meals in the leave window cancelled automatically; extensions; warden / hostel staff / admin check-out and check-in with times; unplanned exits; "outside now" board with late-return flag; early return re-books remaining meals |
-| Parent portal (web) | Child's status (in hostel / away since…), room and warden call button, today's meals, leave requests with progress steps and an "I'm aware" button, in/out history, 14-day meal record, alert history; switch between children |
+| Parent app (PWA) | Installable from `/parent` or its sign-in page `/login/parent` (part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; installs as "C.A.T Parent" with shortcuts to Leave, Meals and Alerts, and keeps the last pages for offline use). Child's status (in hostel / away since…), room and warden call button, today's meals, leave requests with progress steps and an "I'm aware" button, in/out history, 14-day meal record, alert history; switch between children |
 | Alerts | Email (automatic, via SMTP), WhatsApp (click-to-chat queue with one-tap Send, or automatic through the Business API), in-app bell for admin / warden / hostel staff / parent / student. Events: leave requested / decided / extended, left / returned, late return, absent at night round, missed meal (after each meal or one daily summary). Message log with retry; settings for every alert |
 | Reports | 11 reports (room occupancy, student directory, leave & movement, daily meal attendance, meal attendance by student for mess bills, food waste, stock summary, purchase register, messages to parents, complaints, asset register) with date presets, totals, **Excel download** and **Print / Save as PDF** |
 | Student import | Excel template with drop-down lists; upload shows every row as Ready or with its problems (format, duplicates in the file or already in the hostel) before importing; logins created automatically |
@@ -105,7 +105,7 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 | Asset Manager | Web (desktop / mobile) | Asset register: add numbered assets to rooms and the kitchen, move them, mark repair / damaged, print labels |
 | Canteen Staff | Web (tablet / mobile) | Purchases with bill upload, stock, production & waste entry, QR scanning at the counter |
 | Student | **PWA** (installable) | Meal QR, meal history, leave requests, room info, notices, feedback |
-| Parent | Web portal (responsive, not a PWA) | Child's leave requests & approvals, in/out times, meal attendance, alerts |
+| Parent | **PWA** (installable; also works in any browser) | Child's leave requests & approvals, in/out times, meal attendance, alerts |
 
 ---
 
@@ -119,7 +119,7 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 | Migrations | Versioned SQL files (`001_create_users.sql`, …) | Applied by a small Node script, tracked in a `schema_migrations` table |
 | Auth | Signed-cookie sessions (jose) + bcrypt | Role-based access (admin, warden, canteen, staff, asset, student, parent), per-portal sign-in pages, HTTP-only cookies, login lockout; email OTP later |
 | UI | Tailwind CSS + shadcn/ui, Recharts | Responsive layouts and dashboard charts |
-| PWA (students only) | Service worker (`public/sw.js`) registered for the site but handling only `/student/*` and `/login/student`; Web App Manifest with scope `/`; Web Push (VAPID) later | Installable, offline shell including the sign-in page |
+| PWA (students and parents) | One service worker (`public/sw.js`) registered for the site but handling only `/student/*`, `/parent/*`, `/login/student` and `/login/parent`; a Web App Manifest per app (`student.webmanifest`, `parent.webmanifest`) with scope `/`; Web Push (VAPID) later | Installable, offline shell including the sign-in pages |
 | QR | `qrcode` (generate), `html5-qrcode` / ZXing (scan) | QR generated on the student's phone, scanned by the counter device camera |
 | Background jobs | node-cron | Headcount cut-off, missed-meal detection, overdue alerts, notification queue |
 | Email | Nodemailer over SMTP | Always automatic |

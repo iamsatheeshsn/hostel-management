@@ -3,9 +3,16 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
 
+/** The two installable apps: the student app and the parent app. */
+export type AppKind = "student" | "parent";
+const APP_NAME: Record<AppKind, { home: string; banner: string }> = {
+  student: { home: "C.A.T", banner: "C.A.T Hostel app" },
+  parent: { home: "C.A.T Parent", banner: "C.A.T Parent app" },
+};
+
 /**
- * Registers the student app's service worker for the whole site (the worker itself only handles
- * student pages), so the sign-in page at /login/student is part of the installed app.
+ * Registers the apps' service worker for the whole site (the worker itself only handles student
+ * and parent pages), so the sign-in pages at /login/student and /login/parent are part of the apps.
  * In development the worker is registered too, so the app can be installed while testing,
  * but it doesn't cache any code there. Also removes the older registration that only covered /student.
  */
@@ -22,6 +29,13 @@ export function useStudentServiceWorker() {
 }
 
 export function StudentServiceWorker() {
+  useStudentServiceWorker();
+  return null;
+}
+
+/** The same registration under a neutral name, for the parent app. */
+export const useAppServiceWorker = useStudentServiceWorker;
+export function AppServiceWorker() {
   useStudentServiceWorker();
   return null;
 }
@@ -52,20 +66,21 @@ function detectPlatform(): Platform {
 }
 
 /** Step-by-step install instructions for browsers that can't install with one tap. */
-function HelpSteps({ platform }: { platform: Platform }) {
+function HelpSteps({ platform, app }: { platform: Platform; app: AppKind }) {
+  const name = APP_NAME[app].home;
   const b = (t: string) => <b className="text-white">{t}</b>;
   const steps: React.ReactNode[] =
     platform === "ios"
       ? [
           <>Tap <Share className="inline size-3.5 text-white" /> {b("Share")} (bottom of Safari, or top right on iPad)</>,
           <>Scroll down and choose <SquarePlus className="inline size-3.5 text-white" /> {b("Add to Home Screen")}</>,
-          <>Tap {b("Add")}, then open C.A.T from your home screen</>,
+          <>Tap {b("Add")}, then open {name} from your home screen</>,
         ]
       : platform === "android"
         ? [
             <>Tap the <EllipsisVertical className="inline size-3.5 text-white" /> {b("menu")} at the top right of the browser</>,
             <>Choose {b("Install app")} or {b("Add to Home screen")}</>,
-            <>Confirm, then open C.A.T from your home screen</>,
+            <>Confirm, then open {name} from your home screen</>,
           ]
         : platform === "chrome"
           ? [
@@ -95,18 +110,23 @@ function HelpSteps({ platform }: { platform: Platform }) {
         ))}
       </ol>
       {(platform === "chrome" || platform === "edge" || platform === "android") && (
-        <p className="mt-2 text-[11px] text-ink-400">No install option? C.A.T may already be installed: look for it in your apps.</p>
+        <p className="mt-2 text-[11px] text-ink-400">No install option? {name} may already be installed: look for it in your apps.</p>
       )}
     </div>
   );
 }
 
+/** Student sign-in banner (kept for existing callers). */
+export function InstallStudentApp() {
+  return <InstallApp app="student" />;
+}
+
 /**
- * Slim "Install the app" banner for the student sign-in screen, like a phone's app banner.
+ * Slim "Install the app" banner for the student and parent sign-in screens, like a phone's app banner.
  * Always offers Install (unless already running as the app): one tap where the browser supports it,
  * otherwise step-by-step instructions for that browser.
  */
-export function InstallStudentApp() {
+export function InstallApp({ app }: { app: AppKind }) {
   useStudentServiceWorker();
   const [prompt, setPrompt] = useState<InstallEvent | null>(null);
   const [platform, setPlatform] = useState<Platform>("other");
@@ -172,7 +192,7 @@ export function InstallStudentApp() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/icon-192.png" alt="" className="size-9 shrink-0 rounded-[10px]" />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[13px] font-semibold">C.A.T Hostel app</p>
+          <p className="truncate text-[13px] font-semibold">{APP_NAME[app].banner}</p>
           <p className="truncate text-[11px] text-ink-300">{installed ? "Installed: open it from your apps" : "Add to your home screen"}</p>
         </div>
         {installed ? (
@@ -196,7 +216,7 @@ export function InstallStudentApp() {
           </button>
         )}
       </div>
-      {help && !prompt && !installed && <HelpSteps platform={platform} />}
+      {help && !prompt && !installed && <HelpSteps platform={platform} app={app} />}
     </div>
   );
 }

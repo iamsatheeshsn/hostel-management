@@ -6,6 +6,7 @@ import { PORTAL_ICONS } from "@/components/portal-icon";
 import { LoginForm } from "@/app/login/login-form";
 import { StudentLogin } from "@/components/student-login";
 import { BRAND } from "@/lib/brand";
+import { CAPTURE_INSTALL_SCRIPT, InstallApp } from "@/components/student-pwa";
 
 /** Themed sign-in screen for one portal. Colours come from the portal's [data-portal] theme. */
 export function LoginScreen({ role, college, next, captchaKey }: { role: Role; college: string; next?: string; captchaKey?: string | null }) {
@@ -15,6 +16,8 @@ export function LoginScreen({ role, college, next, captchaKey }: { role: Role; c
   const Icon = PORTAL_ICONS[role];
   return (
     <div data-portal={role} className="min-h-dvh">
+      {/* The parent sign-in page is part of the installable parent app */}
+      {role === "parent" && <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_SCRIPT }} />}
       <div className="relative isolate min-h-dvh overflow-clip bg-ink-950 text-white">
         {/* backdrop */}
         <div className="grain absolute inset-0 -z-10" />
@@ -40,6 +43,13 @@ export function LoginScreen({ role, college, next, captchaKey }: { role: Role; c
               <ArrowLeft className="size-3.5" /> All portals
             </Link>
           </header>
+
+          {/* Parents can add the parent app to their home screen (hidden once it runs as the app) */}
+          {role === "parent" && (
+            <div className="mt-5 w-full max-w-md lg:max-w-sm">
+              <InstallApp app="parent" />
+            </div>
+          )}
 
           <main className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-[1.1fr_minmax(0,440px)] lg:gap-16 lg:py-12">
             <section className="animate-fade-up">

@@ -20,12 +20,22 @@ export async function generateMetadata({ params }: { params: Promise<{ portal: s
       appleWebApp: { capable: true, title: "C.A.T", statusBarStyle: "black-translucent" },
       icons: { apple: "/brand/icon-180.png" },
     };
+  // So is the parent sign-in page, for the installable parent app
+  if (role === "parent")
+    return {
+      title,
+      manifest: "/parent.webmanifest",
+      appleWebApp: { capable: true, title: "C.A.T Parent", statusBarStyle: "black-translucent" },
+      icons: { apple: "/brand/icon-180.png" },
+    };
   return { title };
 }
 
 export async function generateViewport({ params }: { params: Promise<{ portal: string }> }): Promise<Viewport> {
   const role = asRole((await params).portal);
-  return role === "student" ? { themeColor: "#0f0718", width: "device-width", initialScale: 1, viewportFit: "cover" } : { themeColor: "#0d1b18" };
+  if (role === "student") return { themeColor: "#0f0718", width: "device-width", initialScale: 1, viewportFit: "cover" };
+  if (role === "parent") return { themeColor: "#06121f", width: "device-width", initialScale: 1, viewportFit: "cover" };
+  return { themeColor: "#0d1b18" };
 }
 
 export default async function PortalLogin({

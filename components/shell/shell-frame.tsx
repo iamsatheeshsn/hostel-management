@@ -349,11 +349,11 @@ export function ShellFrame({
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[288px] animate-fade-up shadow-pop">
+          <div className="absolute inset-y-0 left-0 w-[288px] animate-fade-up bg-ink-950 pt-[env(safe-area-inset-top)] shadow-pop">
             <Sidebar role={role} college={college} access={access} onNavigate={() => setOpen(false)} />
             <button
               onClick={() => setOpen(false)}
-              className="absolute right-3 top-5 grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10"
+              className="absolute right-3 top-[calc(1.25rem+env(safe-area-inset-top))] grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10"
               aria-label="Close menu"
             >
               <X className="size-5" />
@@ -362,7 +362,7 @@ export function ShellFrame({
         </div>
       )}
 
-      <header className="sticky top-0 z-20 bg-canvas/75 backdrop-blur-xl print:hidden">
+      <header className="sticky top-0 z-20 bg-canvas/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl print:hidden">
         <div className="rainbow-line h-[3px] opacity-80" aria-hidden />
         <div className="flex h-16 items-center gap-3 border-b border-line/70 px-4 sm:px-6 lg:px-8 2xl:px-10">
           <button
