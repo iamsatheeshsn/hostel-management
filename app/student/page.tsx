@@ -371,7 +371,8 @@ export default async function StudentHome() {
               <div className="flex shrink-0 -space-x-2">
                 {roommates.slice(0, 3).map((r) => (
                   <span key={r.id} title={r.full_name} className="rounded-full ring-2 ring-white">
-                    <StudentPhoto id={r.id} name={r.full_name} v={r.photo_v} size="sm" />
+                    {/* Students can open only their own photo, so roommates show initials */}
+                    <StudentPhoto id={r.id} name={r.full_name} v={null} size="sm" />
                   </span>
                 ))}
               </div>
