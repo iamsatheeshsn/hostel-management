@@ -13,6 +13,10 @@ export type RoundRoom = {
   occupants: number;
   marked: number;
   absent: number;
+  /** Marked present tonight */
+  present: number;
+  /** Checked out at the gate (on leave or out) */
+  outside: number;
 };
 
 /** Blocks a warden looks after; all blocks if none are assigned to them (or for admins). */
@@ -31,7 +35,9 @@ export async function roundRooms(blockIds: number[], night: string): Promise<Rou
             f.id AS floor_id, f.name AS floor_name, f.level AS floor_level,
             COUNT(ra.id) AS occupants,
             COUNT(rp.student_id) AS marked,
-            SUM(rp.status = 'absent') AS absent
+            SUM(rp.status = 'absent') AS absent,
+            SUM(rp.status = 'present') AS present,
+            SUM(s.out_since IS NOT NULL) AS outside
        FROM rooms r
        JOIN blocks b ON b.id = r.block_id
        JOIN floors f ON f.id = r.floor_id
