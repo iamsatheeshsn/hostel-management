@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, KeyRound, Lock, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, GraduationCap, HeartHandshake, KeyRound, Lock, Mail, Phone, Power, Search, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { query } from "@/lib/db";
 import { requirePage, rolePerms, type RoleRow } from "@/lib/rbac";
 import { allows, modulesFor, PORTAL_LABEL, ROLE_DOT, type Portal } from "@/lib/rbac-catalog";
 import { cn, formatDate } from "@/lib/utils";
 import { ConfirmButton } from "@/components/ui/confirm";
 import { Card } from "@/components/ui/card";
-import { PageHeader, Table, Td, Th } from "@/components/ui/misc";
+import { PageHeader } from "@/components/ui/misc";
 import { UserPhoto } from "@/components/student-photo";
 import { UserPhotoButton } from "@/components/photo-forms";
 import { USER_PHOTO_V } from "@/lib/user-photo";
@@ -33,7 +33,7 @@ async function loadRoles(): Promise<RoleInfo[]> {
   );
 }
 
-export default async function UsersPage({ searchParams }: { searchParams: Promise<{ page?: string; tab?: string; role?: string; inuse?: string }> }) {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ page?: string; tab?: string; role?: string; inuse?: string; status?: string; q?: string }> }) {
   const access = await requirePage("users");
   const session = access.session;
   const sp = await searchParams;
@@ -61,7 +61,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       {tab === "roles" ? (
         <RolesTab roles={roles} selectedId={Number(sp.role) || null} canManage={access.full} inUse={sp.inuse === "1"} />
       ) : (
-        <AccountsTab page={sp.page} roles={roles} me={session.uid} canEdit={allows(access, "users", "edit")} canToggle={allows(access, "users", "delete")} canGiveAdmin={access.full} />
+        <AccountsTab sp={sp} roles={roles} me={session.uid} canEdit={allows(access, "users", "edit")} canToggle={allows(access, "users", "delete")} canGiveAdmin={access.full} />
       )}
     </>
   );
@@ -84,123 +84,261 @@ function TabLink({ href, active, icon, children }: { href: string; active: boole
 
 // ---------- Accounts ----------
 
-async function AccountsTab({ page, roles, me, canEdit, canToggle, canGiveAdmin }: { page?: string; roles: RoleInfo[]; me: number; canEdit: boolean; canToggle: boolean; canGiveAdmin: boolean }) {
-  const [paged, counts] = await Promise.all([
-    paginate<{ photo_v: number | null; id: number; name: string; email: string | null; mobile: string | null; role: Portal; role_id: number | null; status: string; last_login_at: string | null; blocks: string | null }>(
+type Account = { photo_v: number | null; id: number; name: string; email: string | null; mobile: string | null; role: Portal; role_id: number | null; status: string; last_login_at: string | null; blocks: string | null };
+
+/** "5 min ago", "3 h ago", "2 days ago", "Never". */
+function seen(d: string | null) {
+  if (!d) return "Never";
+  const min = Math.max(0, Math.round((Date.now() - new Date(d.replace(" ", "T")).getTime()) / 60000));
+  if (min < 2) return "Just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const days = Math.round(h / 24);
+  return days < 31 ? `${days} day${days === 1 ? "" : "s"} ago` : formatDate(d, { day: "numeric", month: "short", year: "numeric" });
+}
+
+async function AccountsTab({
+  sp,
+  roles,
+  me,
+  canEdit,
+  canToggle,
+  canGiveAdmin,
+}: {
+  sp: { page?: string; role?: string; status?: string; q?: string };
+  roles: RoleInfo[];
+  me: number;
+  canEdit: boolean;
+  canToggle: boolean;
+  canGiveAdmin: boolean;
+}) {
+  const roleId = Number(sp.role) || null;
+  const status = sp.status === "inactive" ? "inactive" : sp.status === "active" ? "active" : null;
+  const q = (sp.q ?? "").trim();
+  const filterRole = roleId ? roles.find((r) => r.id === roleId) : null;
+
+  const where = ["u.role IN ('admin','warden','canteen','staff','asset')"];
+  const params: (string | number)[] = [];
+  if (filterRole) {
+    where.push("(u.role_id = ? OR (u.role_id IS NULL AND u.role = ?))");
+    params.push(filterRole.id, filterRole.system_key ?? "-");
+  }
+  if (status) {
+    where.push("u.status = ?");
+    params.push(status);
+  }
+  if (q) {
+    where.push("(u.name LIKE ? OR u.email LIKE ? OR u.mobile LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+
+  const [paged, counts, totals] = await Promise.all([
+    paginate<Account>(
       `SELECT u.id, u.name, u.email, u.mobile, u.role, u.role_id, u.status, u.last_login_at, ${USER_PHOTO_V("u")} AS photo_v,
               (SELECT GROUP_CONCAT(b.code ORDER BY b.code SEPARATOR ', ') FROM blocks b WHERE b.warden_user_id = u.id) AS blocks
-         FROM users u WHERE u.role IN ('admin','warden','canteen','staff','asset')
-        ORDER BY FIELD(u.role,'admin','warden','canteen','staff','asset'), u.name`,
-      [],
-      page
+         FROM users u WHERE ${where.join(" AND ")}
+        ORDER BY u.status = 'active' DESC, FIELD(u.role,'admin','warden','canteen','staff','asset'), u.name`,
+      params,
+      sp.page
     ),
     query<{ role: string; n: number }>("SELECT role, COUNT(*) AS n FROM users WHERE status = 'active' AND role IN ('student','parent') GROUP BY role"),
+    query<{ total: number; active: number; inactive: number; week: number; never: number }>(
+      `SELECT COUNT(*) AS total, SUM(status = 'active') AS active, SUM(status <> 'active') AS inactive,
+              SUM(status = 'active' AND last_login_at >= NOW() - INTERVAL 7 DAY) AS week, SUM(status = 'active' AND last_login_at IS NULL) AS never
+         FROM users WHERE role IN ('admin','warden','canteen','staff','asset')`
+    ),
   ]);
-  const count = Object.fromEntries(counts.map((c) => [c.role, c.n]));
+  const count = Object.fromEntries(counts.map((c) => [c.role, Number(c.n)]));
+  const t = totals[0];
+  const active = Number(t?.active ?? 0);
+  const inactive = Number(t?.inactive ?? 0);
+  const never = Number(t?.never ?? 0);
   const roleOf = (u: { role: Portal; role_id: number | null }) => roles.find((r) => (u.role_id ? r.id === u.role_id : r.system_key === u.role));
-  const shown = roles.filter((r) => r.members > 0 || !r.system_key);
+  const withPeople = roles.filter((r) => r.members > 0);
+  const link = (o: Record<string, string | number | null | undefined>) => {
+    const p = new URLSearchParams();
+    Object.entries({ role: roleId, status, q, ...o }).forEach(([k, v]) => v && p.set(k, String(v)));
+    return `/admin/users${p.size ? `?${p}` : ""}`;
+  };
+  const chip = (on: boolean) =>
+    cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition", on ? "bg-ink-900 text-white ring-ink-900" : "bg-white text-muted ring-line hover:text-body");
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-        {shown.map((r) => (
-          <Link key={r.id} href={`/admin/users?tab=roles&role=${r.id}`} className="group">
-            <Card className="h-full px-4 py-3.5 transition group-hover:-translate-y-0.5 group-hover:shadow-pop">
-              <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-muted">
-                <span className={cn("size-2 shrink-0 rounded-full", ROLE_DOT[r.color] ?? ROLE_DOT.slate)} />
-                {r.name}
+      {/* Summary */}
+      <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <Card className="p-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[13px] font-semibold text-muted">Staff accounts</p>
+              <p className="mt-0.5 font-display text-2xl font-semibold text-ink-900">
+                <span className="num">{active}</span> active
+                {inactive > 0 && <span className="text-base font-medium text-muted"> · {inactive} inactive</span>}
               </p>
-              <p className="num mt-1 text-2xl font-semibold text-ink-900">{r.members}</p>
-            </Card>
-          </Link>
-        ))}
-        {(["student", "parent"] as const).map((r) => (
-          <Card key={r} className="px-4 py-3.5">
-            <p className="text-xs font-semibold text-muted">{r === "student" ? "Students" : "Parents"}</p>
-            <p className="num mt-1 text-2xl font-semibold text-ink-900">{count[r] ?? 0}</p>
-          </Card>
-        ))}
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-100">
+                <span className="num">{Number(t?.week ?? 0)}</span> signed in this week
+              </span>
+              {never > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700 ring-1 ring-amber-100">
+                  <span className="num">{never}</span> never signed in
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full bg-canvas">
+            {withPeople.map((r) => (
+              <span key={r.id} title={`${r.name}: ${r.members}`} className={ROLE_DOT[r.color] ?? ROLE_DOT.slate} style={{ width: `${(r.members / Math.max(1, active)) * 100}%` }} />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+            {roles.map((r) => (
+              <Link key={r.id} href={`/admin/users?tab=roles&role=${r.id}`} className="group inline-flex items-center gap-1.5 text-xs">
+                <span className={cn("size-2.5 rounded-full", ROLE_DOT[r.color] ?? ROLE_DOT.slate)} />
+                <span className="font-semibold text-body group-hover:text-brand-700">{r.name}</span>
+                <span className="num text-muted">{r.members}</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+        <Card className="grid grid-cols-2 divide-x divide-line overflow-hidden p-0">
+          {(["student", "parent"] as const).map((r) => (
+            <Link key={r} href="/admin/students" className="group flex flex-col justify-center px-5 py-4 transition hover:bg-canvas/60">
+              <span className={cn("grid size-9 place-items-center rounded-xl", r === "student" ? "bg-brand-50 text-brand-700" : "bg-saffron-50 text-saffron-700")}>
+                {r === "student" ? <GraduationCap className="size-[18px]" /> : <HeartHandshake className="size-[18px]" />}
+              </span>
+              <p className="num mt-2 text-2xl font-semibold text-ink-900">{count[r] ?? 0}</p>
+              <p className="text-xs text-muted">{r === "student" ? "Student logins" : "Parent logins"}</p>
+            </Link>
+          ))}
+          <p className="col-span-2 border-t border-line bg-canvas/50 px-5 py-2.5 text-[11.5px] text-muted">Created with each student, on the student&apos;s page.</p>
+        </Card>
       </div>
 
       <Card className="overflow-hidden">
-        <Table>
-          <thead>
-            <tr>
-              <Th>Name</Th>
-              <Th>Role</Th>
-              <Th>Contact</Th>
-              <Th>Last sign-in</Th>
-              <Th>Status</Th>
-              <Th className="text-right">Actions</Th>
-            </tr>
-          </thead>
-          <tbody>
+        {/* Filters */}
+        <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+            <Link href={link({ role: null, page: null })} className={chip(!roleId)}>
+              All roles
+            </Link>
+            {withPeople.map((r) => (
+              <Link key={r.id} href={link({ role: r.id, page: null })} className={chip(roleId === r.id)}>
+                <span className={cn("size-2 rounded-full", ROLE_DOT[r.color] ?? ROLE_DOT.slate)} />
+                {r.name}
+              </Link>
+            ))}
+            <span className="mx-1 w-px shrink-0 bg-line" aria-hidden />
+            {(["active", "inactive"] as const).map((s) => (
+              <Link key={s} href={link({ status: status === s ? null : s, page: null })} className={chip(status === s)}>
+                {s === "active" ? "Active" : "Inactive"}
+              </Link>
+            ))}
+          </div>
+          <form className="relative w-full shrink-0 lg:w-64" action="/admin/users">
+            {roleId && <input type="hidden" name="role" value={roleId} />}
+            {status && <input type="hidden" name="status" value={status} />}
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" />
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="Name, email or mobile…"
+              className="h-10 w-full rounded-xl border border-line-strong bg-white pl-10 pr-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100"
+            />
+          </form>
+        </div>
+
+        {paged.rows.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <p className="font-semibold text-body">No accounts match</p>
+            <Link href="/admin/users" className="mt-1 inline-block text-sm font-semibold text-brand-700">
+              Clear filters
+            </Link>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
             {paged.rows.map((u) => {
               const role = roleOf(u);
               const isAdmin = role?.system_key === "admin";
+              const off = u.status !== "active";
+              const mine = u.id === me;
+              const manage = !isAdmin || canGiveAdmin;
               return (
-                <tr key={u.id} className="hover:bg-canvas/60">
-                  <Td>
-                    <div className="flex items-center gap-3">
+                <li
+                  key={u.id}
+                  className={cn("flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-3.5 transition hover:bg-canvas/50 sm:px-5", off && "bg-stone-50/60")}
+                >
+                  <div className={cn("flex min-w-[14rem] flex-1 items-center gap-3", off && "opacity-60")}>
+                    <span className="relative shrink-0">
                       <UserPhoto id={u.id} name={u.name} v={u.photo_v} />
-                      <div>
-                        <p className="whitespace-nowrap font-semibold text-body">
-                          {u.name} {u.id === me && <span className="text-xs font-medium text-muted">(you)</span>}
-                        </p>
-                        {u.blocks && <p className="text-xs text-muted">Block {u.blocks}</p>}
+                      <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-white", off ? "bg-stone-400" : "bg-emerald-500")} title={off ? "Inactive" : "Active"} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 font-semibold text-body">
+                        <span className="truncate">{u.name}</span>
+                        {mine && <span className="shrink-0 rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">You</span>}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                        <Link href={role ? `/admin/users?tab=roles&role=${role.id}` : "#"}>
+                          <Badge tone={tone(role?.color ?? "slate")}>{role?.name ?? "No role"}</Badge>
+                        </Link>
+                        {u.blocks && <span>Block {u.blocks}</span>}
+                        {off && <span className="font-semibold text-stone-500">Inactive</span>}
                       </div>
                     </div>
-                  </Td>
-                  <Td>
-                    <Link href={role ? `/admin/users?tab=roles&role=${role.id}` : "#"} className="inline-flex flex-col gap-0.5">
-                      <Badge tone={tone(role?.color ?? "slate")}>{role?.name ?? "No role"}</Badge>
-                      {role && !role.system_key && <span className="pl-1 text-[11px] text-muted">{PORTAL_LABEL[role.portal]}</span>}
-                    </Link>
-                  </Td>
-                  <Td>
-                    <p className="text-body">{u.email}</p>
-                    <p className="text-xs text-muted">{u.mobile ?? "—"}</p>
-                  </Td>
-                  <Td className="whitespace-nowrap text-muted">{u.last_login_at ? formatDate(u.last_login_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never"}</Td>
-                  <Td>
-                    <Badge tone={u.status === "active" ? "green" : "slate"} dot>
-                      {u.status === "active" ? "Active" : "Inactive"}
-                    </Badge>
-                  </Td>
-                  <Td className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {canEdit && <UserPhotoButton userId={u.id} name={u.name} v={u.photo_v} />}
-                      {canEdit && u.id !== me && (!isAdmin || canGiveAdmin) && <ChangeRoleButton user={{ id: u.id, name: u.name, role: u.role }} currentRoleId={role?.id ?? null} roles={roles} canGiveAdmin={canGiveAdmin} />}
-                      {canEdit && (!isAdmin || canGiveAdmin) && <ResetPasswordButton id={u.id} name={u.name} />}
-                      {canToggle && u.id !== me && (!isAdmin || canGiveAdmin) &&
-                        (u.status === "active" ? (
-                          <ConfirmButton
-                            action={toggleUserAction}
-                            fields={{ id: u.id }}
-                            tone="warning"
-                            title={`Deactivate ${u.name}?`}
-                            message="They will not be able to sign in until you activate the account again. Nothing is deleted."
-                            confirmLabel="Deactivate"
-                            className={buttonClass("ghost", "sm", "text-rose-600 hover:bg-rose-50")}
-                          >
-                            Deactivate
-                          </ConfirmButton>
-                        ) : (
-                          <form action={toggleUserAction}>
-                            <input type="hidden" name="id" value={u.id} />
-                            <Button variant="ghost" size="sm" className="text-brand-700">
-                              Activate
-                            </Button>
-                          </form>
-                        ))}
-                    </div>
-                  </Td>
-                </tr>
+                  </div>
+                  <div className={cn("w-full min-w-0 pl-[3.25rem] text-sm sm:w-56 sm:shrink-0 sm:pl-0", off && "opacity-60")}>
+                    <p className="flex items-center gap-1.5 text-body">
+                      <Mail className="size-3.5 shrink-0 text-muted" />
+                      <span className="truncate">{u.email ?? "—"}</span>
+                    </p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted">
+                      <Phone className="size-3.5 shrink-0" />
+                      {u.mobile ?? "—"}
+                    </p>
+                  </div>
+                  <div className="w-full pl-[3.25rem] text-sm sm:w-36 sm:shrink-0 sm:pl-0">
+                    <p className={cn("flex items-center gap-1.5", !u.last_login_at && !off ? "font-semibold text-amber-700" : "text-body")}>
+                      <Clock className="size-3.5 shrink-0 text-muted" /> {seen(u.last_login_at)}
+                    </p>
+                    {u.last_login_at && <p className="pl-5 text-xs text-muted">{formatDate(u.last_login_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>}
+                  </div>
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+                    {canEdit && <UserPhotoButton userId={u.id} name={u.name} v={u.photo_v} />}
+                    {canEdit && !mine && manage && <ChangeRoleButton user={{ id: u.id, name: u.name, role: u.role }} currentRoleId={role?.id ?? null} roles={roles} canGiveAdmin={canGiveAdmin} />}
+                    {canEdit && manage && <ResetPasswordButton id={u.id} name={u.name} />}
+                    {canToggle &&
+                      !mine &&
+                      manage &&
+                      (u.status === "active" ? (
+                        <ConfirmButton
+                          action={toggleUserAction}
+                          fields={{ id: u.id }}
+                          tone="warning"
+                          title={`Deactivate ${u.name}?`}
+                          message="They will not be able to sign in until you activate the account again. Nothing is deleted."
+                          confirmLabel="Deactivate"
+                          className={buttonClass("ghost", "sm", "text-rose-600 hover:bg-rose-50")}
+                        >
+                          <Power className="size-4" /> Deactivate
+                        </ConfirmButton>
+                      ) : (
+                        <form action={toggleUserAction}>
+                          <input type="hidden" name="id" value={u.id} />
+                          <Button variant="ghost" size="sm" className="text-emerald-700 hover:bg-emerald-50">
+                            <Power className="size-4" /> Activate
+                          </Button>
+                        </form>
+                      ))}
+                  </div>
+                </li>
               );
             })}
-          </tbody>
-        </Table>
-        <Pagination {...paged} path="/admin/users" noun={["staff account", "staff accounts"]} />
+          </ul>
+        )}
+        <Pagination {...paged} path="/admin/users" params={{ role: sp.role, status: status ?? undefined, q: q || undefined }} noun={["staff account", "staff accounts"]} />
       </Card>
     </>
   );
