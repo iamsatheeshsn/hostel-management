@@ -38,7 +38,7 @@ export function StudentQr({ studentId }: { studentId: number }) {
   const [error, setError] = useState<{ text: string; device?: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
   const [svg, setSvg] = useState("");
-  const [left, setLeft] = useState(30);
+  const [left, setLeft] = useState(10);
   const lastSlot = useRef(-1);
   // The code shows only while the student presses and holds it, so it is hard to screenshot or share
   const [shown, setShown] = useState(false);

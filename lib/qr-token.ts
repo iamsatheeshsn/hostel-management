@@ -26,7 +26,7 @@ export function signSlot(secret: Uint8Array, studentId: number, slot: number) {
   return b64urlEncode(mac.slice(0, 16));
 }
 
-export function currentSlot(slotSeconds = 30, nowMs = Date.now()) {
+export function currentSlot(slotSeconds = 10, nowMs = Date.now()) {
   return Math.floor(nowMs / 1000 / slotSeconds);
 }
 

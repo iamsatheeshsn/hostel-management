@@ -18,8 +18,8 @@ export type VerifyResult =
 export function verifyToken(
   token: string,
   lookup: (studentId: number) => { id: number; mobile: string; email: string; qr_salt: string } | null,
-  slotSeconds = 30,
-  skewSlots = 1
+  slotSeconds = 10,
+  skewSlots = 2
 ): VerifyResult {
   const t = parseToken(token);
   if (!t) return { ok: false, reason: "invalid" };

@@ -49,7 +49,7 @@ export async function serve(opts: { token?: string; studentId?: number; mealCode
     student = await loadStudent(parsed.studentId);
     if (!student) return { status: "rejected", message: "Unknown student QR." };
     const settings = await getSettings();
-    const v = verifyToken(opts.token, () => student, Number(settings.qr_slot_seconds) || 30, Number(settings.qr_skew_slots) || 1);
+    const v = verifyToken(opts.token, () => student, Number(settings.qr_slot_seconds) || 10, Number(settings.qr_skew_slots) || 2);
     if (!v.ok) {
       return {
         status: "rejected",

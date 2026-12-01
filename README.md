@@ -43,7 +43,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Staff & users | Add staff accounts with a role, change an account's role, reset password (temporary password shown once), activate / deactivate |
 | Roles & permissions (RBAC) | On the Staff & users page: the built-in roles (Administrator, Warden, Canteen staff, Hostel staff, Asset manager) and custom roles (for example Accountant) that sign in through one of the staff portals. A permission matrix sets **View / Add / Edit / Delete for every screen**; menus, pages, buttons and server actions all follow it, and a refused screen or change shows a clear notice. The Administrator role always has full access and is the only one that can manage roles. Every change is in the Activity log |
 | Night headcount (warden) | Room-by-room round on the phone: present / absent tonight and tomorrow's Breakfast, Lunch, Evening Snacks, Dinner; "Save & next room"; locks at the cut-off time (admin can still edit) |
-| Student app (PWA) | Installable from `/student` or its sign-in page `/login/student` (which is part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; signing out stays inside the app); home with today's meals and tomorrow's booking (students can pre-mark before the round), live meal QR that changes every 30 s, 14-day meal history, profile with roommates and password change |
+| Student app (PWA) | Installable from `/student` or its sign-in page `/login/student` (which is part of the app, with an "Install" button on Android / Chrome and Add-to-Home-Screen steps on iPhone; signing out stays inside the app); home with today's meals and tomorrow's booking (students can pre-mark before the round), live meal QR that changes every 10 s, 14-day meal history, profile with roommates and password change |
 | Canteen | Today's booked vs served per meal, tomorrow's headcount with veg / non-veg; scanner with camera QR reading, automatic meal detection, served / served again (repeat serving) / just served / not booked / rejected screens, "serve as extra", manual search fallback, live counters |
 | Admin meals | Meals report per day (booked, served, extras, missed), missed list, manual / extra entries, tonight's absences; settings for meal timings, cut-off and student pre-marking; reset a student's QR phone |
 | Inventory | Stock dashboard by category with low / out-of-stock alerts and "days since bought" for perishables; purchases with several items, auto-filled last rate, **bill photo / PDF upload** (or "no bill" with a reason); admin verification; monthly spend by category; issue to kitchen per meal; spoiled / damaged / expired / count adjustments; full stock history per item; items and suppliers |
@@ -66,7 +66,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Delete confirmation | Every delete or remove button asks for confirmation in a popup first: purchases, master values and lists, purchase / issue / waste lines, attached bills, dismissing a WhatsApp message, cancelling a leave request, unlinking a QR phone, deactivating a user |
 | Activity log | Every change with who, when and what, filterable by type and person, with links to the record |
 | Backups | Automatic nightly backup (database + uploaded files) after 2 AM, "Back up now" button, newest 14 kept, database file download, restore steps |
-| Rules enforced | Stock can't go below zero (issues and adjustments are checked inside a locked transaction), used can't exceed prepared, bills are checked by file content and served only to canteen / admin, one serve per student per meal, QR valid only for ~30–60 s and only from the linked phone, max 3 per room, one active bed per student, block gender matches student, rooms under maintenance can't be allocated, capacity can't drop below occupied beds, every change audit-logged |
+| Rules enforced | Stock can't go below zero (issues and adjustments are checked inside a locked transaction), wasted can't exceed prepared, bills are checked by file content and served only to canteen / admin, one serve per student per meal, QR valid only for ~30–60 s and only from the linked phone, max 3 per room, one active bed per student, block gender matches student, rooms under maintenance can't be allocated, capacity can't drop below occupied beds, every change audit-logged |
 
 The UI brand name **Hostelry** is a working name. The college name, meal timings and cut-off are in **Admin → Settings**.
 
@@ -179,7 +179,7 @@ The UI brand name **Hostelry** is a working name. The college name, meal timings
 - Next-day headcount summary (per meal, veg / non-veg) sent to the canteen dashboard
 
 ### 7. Meal Serving & QR Verification
-- Dynamic student QR in the PWA (refreshes every 30 s, valid for the current meal only)
+- Dynamic student QR in the PWA (refreshes every 10 s, valid for the current meal only)
 - Counter scanner screen (continuous camera scan)
 - Shows student photo, name and room on success; clear reason on failure
 - One serve per student per meal; unplanned diners recorded separately
@@ -248,21 +248,21 @@ The UI brand name **Hostelry** is a working name. The college name, meal timings
 
 ## QR Meal Verification Design
 
-A fixed QR built from mobile + email can be screenshotted and shared, and cannot be revoked. Instead, the app uses a **dynamic signed QR shown by the student and scanned by the counter**. The code is **shown only while the student presses and holds the button under it** (the finger never covers the code, so the counter can scan it), and hides when they let go, switch apps or leave the window; a website cannot block screenshots outright, so this makes them hard to take and the 30-second slot makes any screenshot expire quickly.
+A fixed QR built from mobile + email can be screenshotted and shared, and cannot be revoked. Instead, the app uses a **dynamic signed QR shown by the student and scanned by the counter**. The code is **shown only while the student presses and holds the button under it** (the finger never covers the code, so the counter can scan it), and hides when they let go, switch apps or leave the window; a website cannot block screenshots outright, so this makes them hard to take and the 10-second slot makes any screenshot expire quickly.
 
 ```
 Registration:  secret = HMAC-SHA256(MASTER_KEY, mobile + email + student_id + salt)
                   └─ stored encrypted on the server, delivered once to the bound student device
 
-Student PWA:   payload = student_id | meal_code | time_slot(30s) | sig
-               sig     = HMAC(secret, student_id | meal_code | time_slot)   → QR redraws every 30 s
+Student PWA:   payload = student_id | meal_code | time_slot(10s) | sig
+               sig     = HMAC(secret, student_id | meal_code | time_slot)   → QR redraws every 10 s
 
-Counter:       scan → recompute sig → time_slot within ±1 → meal session open
+Counter:       scan → recompute sig → time_slot within ±2 → meal session open
                → student active & marked available (first serving)
                → show photo / name / room → record serve (device, staff, time, method)
 ```
 
-- Screenshots expire after 30 s; meals have no limit (repeat servings are recorded and numbered; a scan within a minute of the last serving is ignored as a double read)
+- Screenshots expire within about 30 s (10-second slots, ±2 slots for phone clocks); meals have no limit (repeat servings are recorded and numbered; a scan within a minute of the last serving is ignored as a double read)
 - Mobile number and email are never readable from the QR
 - Lost phone: admin regenerates the salt, and old QR codes stop working immediately
 - Scanner tolerates short network drops and syncs serves afterwards
@@ -299,7 +299,7 @@ WhatsApp is sent automatically in **API** mode; in **Click-to-chat** mode it app
 4. Leave requires admin approval; approved leave auto-excludes meals for the leave period.
 5. Check-out / check-in are stored with date-time and the staff member who marked them.
 6. Next-day headcount locks at the cut-off time; later edits are admin-only and audit-logged.
-7. Meals have no limit: a student can be served the same meal again and every serving is recorded; a QR code is valid only for the current session and 30-second slot.
+7. Meals have no limit: a student can be served the same meal again and every serving is recorded; a QR code is valid only for the current session and 10-second slot.
 8. Booked but not served by session close means `missed`, and the parent is alerted.
 9. Stock cannot go negative; issues larger than the available stock are blocked.
 10. Waste is entered in kg per item per meal and can't be more than the quantity prepared.

@@ -81,7 +81,7 @@ export default async function QrPage() {
 
       <p className="flex items-start justify-center gap-2 px-4 text-center text-xs leading-relaxed text-white/55">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-saffron-300" />
-        Hold the button under the code at the counter on {formatDate(date, { weekday: "long" })}. The code shows only while you hold it and changes every 30 seconds, so screenshots won&apos;t work.
+        Hold the button under the code at the counter on {formatDate(date, { weekday: "long" })}. The code shows only while you hold it and changes every 10 seconds, so screenshots won&apos;t work.
       </p>
     </div>
   );

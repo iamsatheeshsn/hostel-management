@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
   const settings = await getSettings();
   return NextResponse.json(
-    { studentId: s.id, secret: b64urlEncode(studentSecret(s)), slotSeconds: Number(settings.qr_slot_seconds) || 30 },
+    { studentId: s.id, secret: b64urlEncode(studentSecret(s)), slotSeconds: Number(settings.qr_slot_seconds) || 10 },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
