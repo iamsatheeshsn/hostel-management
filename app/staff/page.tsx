@@ -1,67 +1,109 @@
 import type { Metadata } from "next";
-import { AlertTriangle, DoorOpen, Home, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { BedDouble, Bell, ChevronRight, MessageCircle, Users, type LucideIcon } from "lucide-react";
 import { can, requirePage } from "@/lib/rbac";
 import { queryOne } from "@/lib/db";
-import { formatDate } from "@/lib/utils";
+import { unreadCount } from "@/lib/notify";
+import { nowSql } from "@/lib/leave";
+import { cn, formatDate } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/misc";
 import { MovementBoard } from "@/components/movement-board";
 import { UnplannedExit } from "@/components/movement-forms";
-import { LinkButton } from "@/components/ui/button";
 import { searchResidentsAction } from "@/app/leave-actions";
 
 export const metadata: Metadata = { title: "Gate" };
 
+type QuickLink = { href: string; label: string; sub: string; icon: LucideIcon; tile: string; count?: number; hot?: boolean };
+
+// Static class names so Tailwind keeps them
+const COLS: Record<number, string> = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
+
 export default async function StaffHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { session } = await requirePage("leave");
-  const canGate = await can("leave", "add");
-  const stats = await queryOne<{ out: number; late: number; due: number; whatsapp: number }>(
-    `SELECT (SELECT COUNT(*) FROM students WHERE out_since IS NOT NULL) AS \`out\`,
-            (SELECT COUNT(*) FROM students s JOIN movements m ON m.id = (SELECT id FROM movements WHERE student_id = s.id AND direction = 'out' ORDER BY moved_at DESC, id DESC LIMIT 1)
-               JOIN leave_requests l ON l.id = m.leave_id WHERE s.out_since IS NOT NULL AND l.to_at < NOW()) AS late,
-            (SELECT COUNT(*) FROM leave_requests l JOIN students s ON s.id = l.student_id
-              WHERE l.status = 'approved' AND s.out_since IS NULL AND DATE(l.from_at) <= CURDATE() AND NOT EXISTS (SELECT 1 FROM movements m WHERE m.leave_id = l.id)) AS due,
-            (SELECT COUNT(*) FROM notifications WHERE channel = 'whatsapp' AND status = 'manual') AS whatsapp`
-  );
-  const tiles = [
-    { icon: DoorOpen, label: "Due to leave", value: stats?.due ?? 0, tone: "bg-gradient-to-br from-sky-300 to-blue-600 text-white shadow-lg shadow-sky-900/30" },
-    { icon: Home, label: "Outside now", value: stats?.out ?? 0, tone: "bg-gradient-to-br from-amber-300 to-orange-500 text-white shadow-lg shadow-orange-900/30" },
-    { icon: AlertTriangle, label: "Late back", value: stats?.late ?? 0, tone: stats?.late ? "bg-gradient-to-br from-rose-400 to-pink-600 text-white shadow-lg shadow-rose-900/30" : "bg-white/15 text-white/70" },
+  const [canGate, canStudents, canRooms, canWhatsApp] = await Promise.all([can("leave", "add"), can("students"), can("rooms"), can("whatsapp")]);
+  const [counts, unread] = await Promise.all([
+    queryOne<{ residents: number; whatsapp: number }>(
+      `SELECT (SELECT COUNT(*) FROM students WHERE status IN ('active','on_leave')) AS residents,
+              (SELECT COUNT(*) FROM notifications WHERE channel = 'whatsapp' AND status = 'manual') AS whatsapp`
+    ),
+    unreadCount(session.uid),
+  ]);
+  const residents = Number(counts?.residents ?? 0);
+  const whatsapp = Number(counts?.whatsapp ?? 0);
+  const alerts = Number(unread ?? 0);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const today = formatDate(nowSql().slice(0, 10), { weekday: "long", day: "numeric", month: "long" });
+
+  // Same permissions as the menu: a link shows only when its screen would open
+  const links: QuickLink[] = [
+    ...(canStudents
+      ? [{ href: "/staff/students", label: "Students", sub: `${residents} living here`, icon: Users, tile: "bg-gradient-to-br from-brand-400 to-brand-600 text-white" }]
+      : []),
+    ...(canRooms ? [{ href: "/staff/rooms", label: "Rooms", sub: "Who sleeps where", icon: BedDouble, tile: "bg-gradient-to-br from-sky-400 to-blue-600 text-white" }] : []),
+    ...(canWhatsApp
+      ? [
+          {
+            href: "/staff/whatsapp",
+            label: "WhatsApp to send",
+            sub: whatsapp ? `${whatsapp} waiting` : "All sent",
+            icon: MessageCircle,
+            tile: whatsapp ? "bg-[#25d366] text-[#073b1f]" : "bg-canvas text-muted ring-1 ring-line",
+            count: whatsapp,
+            hot: whatsapp > 0,
+          },
+        ]
+      : []),
+    {
+      href: "/staff/alerts",
+      label: "Alerts",
+      sub: alerts ? `${alerts} new` : "Nothing new",
+      icon: Bell,
+      tile: alerts ? "bg-gradient-to-br from-amber-300 to-orange-500 text-white" : "bg-canvas text-muted ring-1 ring-line",
+      count: alerts,
+    },
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="hero-mesh isolate relative animate-fade-up overflow-clip rounded-[28px] p-6 text-white sm:p-8 shadow-[0_24px_50px_-24px] shadow-brand-900/50"><div className="mesh-grid pointer-events-none absolute inset-0 -z-10" aria-hidden /><div className="pointer-events-none absolute -right-10 -top-16 -z-10 size-56 rounded-full bg-white/10 blur-3xl" aria-hidden />
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="text-sm text-ink-300">Hello, {session.name.split(" ")[0]}</p>
-            <h1 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-4xl">
-              Gate <span className="text-saffron-300">in &amp; out</span>
-            </h1>
-            <p className="mt-2 max-w-lg text-sm text-ink-300">
-              {formatDate(new Date().toISOString().slice(0, 10), { weekday: "long", day: "numeric", month: "long" })} · Record every student who leaves or comes back. Parents are told automatically.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {canGate && <UnplannedExit search={searchResidentsAction} />}
-            {Number(stats?.whatsapp) > 0 && (
-              <LinkButton href="/staff/whatsapp" className="bg-saffron-400 text-ink-900 hover:bg-saffron-300">
-                <MessageCircle className="size-4" /> {stats?.whatsapp} WhatsApp to send
-              </LinkButton>
+    <>
+      <PageHeader
+        title={`${greeting}, ${session.name.split(" ")[0]}`}
+        description={`${today} · Record every student who leaves or comes back. Parents are told automatically.`}
+        actions={canGate && <UnplannedExit search={searchResidentsAction} />}
+      />
+
+      {/* Quick links */}
+      <nav aria-label="Quick links" className={cn("mb-6 grid animate-fade-up grid-cols-2 gap-3", COLS[links.length])}>
+        {links.map((l, i) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={cn(
+              "group flex min-w-0 items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-card ring-1 transition hover:-translate-y-px hover:shadow-pop",
+              l.hot ? "ring-[#25d366]/50" : "ring-line/80 hover:ring-brand-200",
+              // An odd last link fills the row on phones
+              links.length % 2 === 1 && i === links.length - 1 && "col-span-2 sm:col-span-1"
             )}
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-3 gap-3">
-          {tiles.map(({ icon: Icon, label, value, tone }) => (
-            <div key={label} className="rounded-2xl bg-white/[0.1] p-4 ring-1 ring-white/15 backdrop-blur">
-              <span className={`grid size-9 place-items-center rounded-xl ${tone}`}>
-                <Icon className="size-4" />
-              </span>
-              <p className="num mt-3 text-3xl font-semibold">{value}</p>
-              <p className="text-xs font-semibold text-ink-300">{label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-      <MovementBoard studentHref="/staff/students" path="/staff" params={await searchParams} />
-    </div>
+          >
+            <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-xl shadow-sm", l.tile)}>
+              <l.icon className="size-[18px]" />
+              {!!l.count && (
+                <span className="num absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-5 text-white ring-2 ring-white">
+                  {l.count > 99 ? "99+" : l.count}
+                </span>
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-body group-hover:text-brand-700">{l.label}</span>
+              <span className={cn("block truncate text-xs", l.hot ? "font-semibold text-emerald-700" : "text-muted")}>{l.sub}</span>
+            </span>
+            <ChevronRight className="hidden size-4 shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600 md:block" />
+          </Link>
+        ))}
+      </nav>
+
+      <MovementBoard studentHref="/staff/students" path="/staff" params={await searchParams} summary />
+    </>
   );
 }

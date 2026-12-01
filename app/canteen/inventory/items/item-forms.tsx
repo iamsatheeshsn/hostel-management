@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Leaf, Pencil, Plus, Power } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FormAlert, Input, Select } from "@/components/ui/form";
@@ -13,6 +13,9 @@ type Opt = { value: string; label: string };
 type Cat = { id: number; name: string; is_active?: number };
 type Item = { id: number; name: string; category_id: number; unit: string; min_stock: number; perishable: number; is_active: number };
 type Supplier = { id: number; name: string; contact_person: string | null; phone: string | null; gstin: string | null; address: string | null };
+
+const toggleCard =
+  "flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas/40 px-3.5 py-3 text-sm transition hover:border-brand-200 has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/50";
 
 function useAutoClose(ok: boolean | undefined, close: () => void) {
   useEffect(() => {
@@ -64,16 +67,28 @@ function ItemForm({ item, categories, units, onDone }: { item?: Item; categories
           </Field>
         )}
       </div>
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" name="perishable" defaultChecked={!!item?.perishable} className="size-4 accent-brand-600" />
-        Perishable (fish, meat, vegetables, milk). Shows how many days since it was bought.
-      </label>
-      {item && (
-        <label className="flex items-center gap-3 text-sm">
-          <input type="checkbox" name="is_active" defaultChecked={!!item.is_active} className="size-4 accent-brand-600" />
-          Active (untick to hide an item you no longer buy)
+      <div className={item ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
+        <label className={toggleCard}>
+          <input type="checkbox" name="perishable" defaultChecked={!!item?.perishable} className="mt-0.5 size-4 shrink-0 accent-brand-600" />
+          <span>
+            <span className="flex items-center gap-1.5 font-semibold text-body">
+              <Leaf className="size-3.5 text-sky-600" /> Perishable
+            </span>
+            <span className="block text-xs text-muted">Fish, meat, vegetables, milk. Shows how many days since it was bought.</span>
+          </span>
         </label>
-      )}
+        {item && (
+          <label className={toggleCard}>
+            <input type="checkbox" name="is_active" defaultChecked={!!item.is_active} className="mt-0.5 size-4 shrink-0 accent-brand-600" />
+            <span>
+              <span className="flex items-center gap-1.5 font-semibold text-body">
+                <Power className="size-3.5 text-emerald-600" /> Active
+              </span>
+              <span className="block text-xs text-muted">Untick to hide an item you no longer buy.</span>
+            </span>
+          </label>
+        )}
+      </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
@@ -146,7 +161,7 @@ export function SupplierButton({ supplier }: { supplier?: Supplier }) {
   return (
     <>
       {supplier ? (
-        <Button variant="ghost" size="sm" onClick={() => (setKey((k) => k + 1), setOpen(true))}>
+        <Button variant="ghost" size="sm" onClick={() => (setKey((k) => k + 1), setOpen(true))} aria-label={`Edit ${supplier.name}`} title={`Edit ${supplier.name}`}>
           <Pencil className="size-3.5" />
         </Button>
       ) : (
