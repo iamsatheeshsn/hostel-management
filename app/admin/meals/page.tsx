@@ -40,10 +40,10 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
           [date, meal.code]
         )
       : Promise.resolve([]),
-    query<{ id: number; full_name: string; reg_no: string; method: string; planned: number; served_at: string; staff: string | null }>(
-      `SELECT s.id, s.full_name, s.reg_no, ms.method, ms.planned, ms.served_at, u.name AS staff
+    query<{ id: number; full_name: string; reg_no: string; method: string; planned: number; serving_no: number; served_at: string; staff: string | null }>(
+      `SELECT s.id, s.full_name, s.reg_no, ms.method, ms.planned, ms.serving_no, ms.served_at, u.name AS staff
          FROM meal_servings ms JOIN students s ON s.id = ms.student_id LEFT JOIN users u ON u.id = ms.served_by
-        WHERE ms.meal_date = ? AND ms.meal_code = ? AND (ms.method = 'manual' OR ms.planned = 0) ORDER BY ms.served_at`,
+        WHERE ms.meal_date = ? AND ms.meal_code = ? AND (ms.method = 'manual' OR (ms.planned = 0 AND ms.serving_no = 1) OR ms.serving_no > 1) ORDER BY ms.served_at`,
       [date, meal.code]
     ),
     query<{ id: number; full_name: string; room_number: string | null; marked_at: string; warden: string | null }>(
@@ -128,7 +128,7 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
         </Card>
 
         <Card>
-          <CardHeader title="Extras & manual entries" description="Served without a booking, or entered by name instead of QR" />
+          <CardHeader title="Extras, repeats & manual entries" description="Served without a booking, came back for more, or entered by name instead of QR" />
           {extras.length === 0 ? (
             <EmptyState title="None for this meal" />
           ) : (
@@ -147,7 +147,7 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
                     <Td className="font-semibold">{e.full_name}</Td>
                     <Td>
                       <div className="flex gap-1">
-                        {!e.planned && <Badge tone="amber">Extra</Badge>}
+                        {e.serving_no > 1 ? <Badge tone="sky">Serving {e.serving_no}</Badge> : !e.planned && <Badge tone="amber">Extra</Badge>}
                         {e.method === "manual" && <Badge tone="violet">Manual</Badge>}
                       </div>
                     </Td>

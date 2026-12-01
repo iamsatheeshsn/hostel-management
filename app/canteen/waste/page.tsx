@@ -25,7 +25,7 @@ export default async function WastePage() {
   const [days, served, dishes, reasons, reasonLabels] = await Promise.all([
     wasteByDay(addDays(today, -29), today),
     queryOne<{ n7: number; nToday: number }>(
-      "SELECT SUM(meal_date > ? ) AS n7, SUM(meal_date = ?) AS nToday FROM meal_servings WHERE meal_date > ?",
+      "SELECT SUM(meal_date > ? ) AS n7, SUM(meal_date = ?) AS nToday FROM meal_servings WHERE meal_date > ? AND serving_no = 1",
       [addDays(today, -7), today, addDays(today, -7)]
     ),
     query<{ dish: string; waste: number; prepared: number; times: number }>(

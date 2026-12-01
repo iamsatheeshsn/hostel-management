@@ -8,7 +8,7 @@ import { StudentPhoto } from "@/components/student-photo";
 import type { ScanResult, ScanStudent } from "@/lib/serving";
 
 type Meal = { code: string; name: string; start_time: string; end_time: string };
-type Stats = { booked: number; served: number; plannedServed: number; extra: number } | null;
+type Stats = { booked: number; served: number; plannedServed: number; extra: number; repeats: number } | null;
 type Log = { id: number; at: string; result: ScanResult };
 
 function beep(ok: boolean) {
@@ -177,10 +177,10 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {/* Meal + counters */}
         <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-line bg-white p-3 shadow-card">
-          <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-canvas p-1">
+          <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-canvas p-1">
             {meals.map((m) => (
               <button
                 key={m.code}
@@ -196,6 +196,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
               ["Served", stats?.served ?? 0, "text-brand-700"],
               ["To come", remaining, "text-ink-900"],
               ["Extra", stats?.extra ?? 0, "text-saffron-600"],
+              ["Repeats", stats?.repeats ?? 0, "text-sky-600"],
             ].map(([k, v, cls]) => (
               <div key={k as string} className="text-center">
                 <p className={cn("num text-2xl font-semibold leading-none", cls as string)}>{v as number}</p>
@@ -222,7 +223,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
         </div>
 
         {/* Camera */}
-        <div className={cn("relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-ink-950 shadow-pop", mode !== "camera" && "hidden")}>
+        <div className={cn("relative overflow-hidden rounded-[2rem] bg-ink-950 shadow-pop", result ? "min-h-[30rem]" : "aspect-[4/3]", mode !== "camera" && "hidden")}>
           <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
           <canvas ref={canvasRef} className="hidden" />
           {camState === "on" && !result && (
@@ -252,7 +253,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
 
         {/* Manual */}
         {mode === "manual" && (
-          <div className="relative min-h-[26rem] overflow-hidden rounded-[2rem] border border-line bg-white p-4 shadow-card">
+          <div className={cn("relative min-h-[26rem] overflow-hidden rounded-[2rem] border border-line bg-white p-4 shadow-card", result && "min-h-[30rem]")}>
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-400" />
               <input
@@ -304,7 +305,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
                   <span className="relative">
                     {st ? <StudentPhoto id={st.id} name={st.full_name} v={st.photo_v} size="sm" /> : <span className="grid size-9 place-items-center rounded-full bg-canvas text-ink-400"><XCircle className="size-4" /></span>}
                     <span className="absolute -bottom-1 -right-1 rounded-full bg-white">
-                      {r.status === "served" ? <CheckCircle2 className="size-4 text-brand-600" /> : r.status === "not_booked" ? <AlertTriangle className="size-4 text-saffron-500" /> : <XCircle className="size-4 text-rose-500" />}
+                      {r.status === "served" ? <CheckCircle2 className={cn("size-4", r.servingNo > 1 ? "text-sky-600" : "text-brand-600")} /> : r.status === "not_booked" || r.status === "duplicate" ? <AlertTriangle className="size-4 text-saffron-500" /> : <XCircle className="size-4 text-rose-500" />}
                     </span>
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-body">{name}</span>
@@ -319,37 +320,51 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
   );
 }
 
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
 function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResult; onDismiss: () => void; onExtra: (id: number) => void; busy: boolean }) {
   const s = "student" in result ? result.student : undefined;
   const tone =
-    result.status === "served" ? "bg-brand-600" : result.status === "not_booked" ? "bg-saffron-500" : "bg-rose-600";
+    result.status === "served"
+      ? result.servingNo > 1
+        ? "bg-sky-600"
+        : "bg-brand-600"
+      : result.status === "not_booked" || result.status === "duplicate"
+        ? "bg-saffron-500"
+        : "bg-rose-600";
   const title =
     result.status === "served"
-      ? result.planned
-        ? "Served"
-        : "Served as extra"
+      ? result.servingNo > 1
+        ? "Served again"
+        : result.planned
+          ? "Served"
+          : "Served as extra"
       : result.status === "duplicate"
-        ? "Already served"
+        ? "Just served"
         : result.status === "not_booked"
           ? "Not booked"
           : "Not accepted";
   const detail =
     result.status === "served"
-      ? `${result.meal} · ${result.servedAt.slice(11, 16)}`
+      ? result.servingNo > 1
+        ? `${ordinal(result.servingNo)} serving of ${result.meal} · ${result.servedAt.slice(11, 16)}`
+        : `${result.meal} · ${result.servedAt.slice(11, 16)}`
       : result.status === "duplicate"
-        ? `${result.meal} was taken at ${result.servedAt.slice(11, 16)}`
+        ? `${result.meal} was served at ${result.servedAt.slice(11, 16)}. For another serving, scan again after a minute.`
         : result.status === "not_booked"
           ? result.reason
           : result.message;
 
   return (
-    <div className={cn("absolute inset-0 z-10 flex animate-fade-up flex-col items-center justify-center overflow-y-auto p-6 text-center text-white", tone)}>
+    // Scrolls instead of clipping when the box is short; centred when everything fits
+    <div className={cn("absolute inset-0 z-10 animate-fade-up overflow-y-auto text-white", tone)}>
+      <div className="flex min-h-full flex-col items-center justify-center px-6 py-5 text-center">
       <div className="flex items-center gap-2.5">
-        {result.status === "served" ? <CheckCircle2 className="size-9" /> : result.status === "not_booked" ? <AlertTriangle className="size-9" /> : <XCircle className="size-9" />}
-        <p className="font-display text-4xl font-semibold tracking-tight">{title}</p>
+        {result.status === "served" ? <CheckCircle2 className="size-9" /> : result.status === "not_booked" || result.status === "duplicate" ? <AlertTriangle className="size-9" /> : <XCircle className="size-9" />}
+        <p className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</p>
       </div>
       {s && (
-        <div className="mt-5 flex flex-col items-center">
+        <div className="mt-4 flex flex-col items-center">
           {/* Photo so the counter can check the face matches */}
           <div className="relative">
             <StudentPhoto id={s.id} name={s.full_name} v={s.photo_v} size="hero" square className="shadow-2xl ring-[6px] ring-white/90" />
@@ -357,7 +372,7 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
               {s.food_preference === "veg" ? "VEG" : "NON-VEG"}
             </span>
           </div>
-          <p className="mt-5 text-2xl font-bold leading-tight">{s.full_name}</p>
+          <p className="mt-4 text-2xl font-bold leading-tight">{s.full_name}</p>
           <p className="text-sm opacity-90">
             {s.reg_no} · {s.room_number ? `${s.block_code} ${s.room_number}` : "No room"}
           </p>
@@ -366,9 +381,9 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
           </p>
         </div>
       )}
-      <p className="mt-4 max-w-sm text-sm font-medium opacity-95">{detail}</p>
+      <p className="mt-3 max-w-sm text-sm font-medium opacity-95">{detail}</p>
       {result.status !== "served" && (
-        <div className="mt-5 flex gap-2">
+        <div className="mt-4 flex gap-2">
           {result.status === "not_booked" && s && (
             <button onClick={() => onExtra(s.id)} disabled={busy} className="h-11 rounded-xl bg-white px-5 text-sm font-bold text-ink-900">
               Serve as extra
@@ -379,6 +394,7 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 }

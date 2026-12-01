@@ -21,15 +21,15 @@ export default async function WasteEntryPage({ searchParams }: { searchParams: P
   const meal = meals.find((m) => m.code === sp.meal) ?? [...meals].reverse().find((m) => mealEnded(m, date)) ?? meals[0];
 
   const [existing, plate, served, menu, done] = await Promise.all([
-    query<{ dish: string; prepared_kg: number; used_kg: number; waste_reason: string | null }>("SELECT dish, prepared_kg, used_kg, waste_reason FROM food_production WHERE prod_date = ? AND meal_code = ? ORDER BY id", [date, meal.code]),
+    query<{ dish: string; prepared_kg: number; waste_kg: number; waste_reason: string | null }>("SELECT dish, prepared_kg, waste_kg, waste_reason FROM food_production WHERE prod_date = ? AND meal_code = ? ORDER BY id", [date, meal.code]),
     queryOne<{ kg: number }>("SELECT kg FROM plate_waste WHERE waste_date = ? AND meal_code = ?", [date, meal.code]),
-    queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM meal_servings WHERE meal_date = ? AND meal_code = ?", [date, meal.code]),
+    queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM meal_servings WHERE meal_date = ? AND meal_code = ? AND serving_no = 1", [date, meal.code]),
     menuFor(date),
     query<{ meal_code: string }>("SELECT DISTINCT meal_code FROM food_production WHERE prod_date = ?", [date]),
   ]);
   const initial = existing.length
-    ? existing.map((r) => ({ dish: r.dish, prepared: r.prepared_kg, used: r.used_kg, reason: r.waste_reason }))
-    : (menu[meal.code] ?? "").split(",").map((d) => d.trim()).filter(Boolean).map((dish) => ({ dish, prepared: null, used: null, reason: null }));
+    ? existing.map((r) => ({ dish: r.dish, prepared: Number(r.prepared_kg), wasted: Number(r.waste_kg), reason: r.waste_reason }))
+    : (menu[meal.code] ?? "").split(",").map((d) => d.trim()).filter(Boolean).map((dish) => ({ dish, prepared: null, wasted: null, reason: null }));
   const doneSet = new Set(done.map((d) => d.meal_code));
   const reasons = await masterOptions("waste_reason");
   // Keep reasons already used in these rows even if since switched off
@@ -40,7 +40,7 @@ export default async function WasteEntryPage({ searchParams }: { searchParams: P
     <>
       <PageHeader
         title="Food prepared & waste"
-        description="For each dish, enter how much was cooked and how much was eaten. The difference is the waste."
+        description="For each dish, enter how much was cooked and how much was wasted."
         crumbs={[{ label: "Food waste", href: "/canteen/waste" }, { label: "Enter" }]}
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">

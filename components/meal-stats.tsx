@@ -59,6 +59,11 @@ export function MealStatCards({ stats, currentCode }: { stats: MealStat[]; curre
               <span className={cn("rounded-full px-2 py-0.5", live ? "bg-white/10" : "bg-sky-50 text-sky-700")}>
                 <b>{m.extra}</b> extra
               </span>
+              {m.repeats > 0 && (
+                <span className={cn("rounded-full px-2 py-0.5", live ? "bg-white/10" : "bg-violet-50 text-violet-700")}>
+                  <b>{m.repeats}</b> repeat
+                </span>
+              )}
               <span className={cn("rounded-full px-2 py-0.5", live ? "bg-white/10" : m.missed ? "bg-rose-50 text-rose-700" : "bg-stone-100")}>
                 <b>{m.missed}</b> missed
               </span>

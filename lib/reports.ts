@@ -130,7 +130,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "meal_daily",
     title: "Daily meal attendance",
-    description: "For each day and meal: booked, served, extras and missed.",
+    description: "For each day and meal: booked, students served, extras, repeat servings and missed.",
     group: "Food",
     range: true,
     columns: [
@@ -139,17 +139,18 @@ export const REPORTS: ReportDef[] = [
       { key: "booked", label: "Booked", type: "int", total: true },
       { key: "served", label: "Served", type: "int", total: true },
       { key: "extra", label: "Extra (not booked)", type: "int", total: true },
+      { key: "repeats", label: "Repeat servings", type: "int", total: true },
       { key: "missed", label: "Booked but missed", type: "int", total: true },
       { key: "taken_pct", label: "Booked & taken", type: "pct" },
     ],
     run: (from, to) =>
       query<Row>(
-        `SELECT d.meal_date AS date, mt.name AS meal, d.booked, COALESCE(sv.served,0) AS served, COALESCE(sv.extra,0) AS extra,
+        `SELECT d.meal_date AS date, mt.name AS meal, d.booked, COALESCE(sv.served,0) AS served, COALESCE(sv.extra,0) AS extra, COALESCE(sv.repeats,0) AS repeats,
                 GREATEST(d.booked - COALESCE(sv.planned,0), 0) AS missed,
                 IF(d.booked > 0, COALESCE(sv.planned,0) / d.booked, NULL) AS taken_pct
            FROM (SELECT meal_date, meal_code, SUM(available) AS booked FROM meal_availability WHERE meal_date BETWEEN ? AND ? GROUP BY meal_date, meal_code) d
            JOIN meal_types mt ON mt.code = d.meal_code
-           LEFT JOIN (SELECT meal_date, meal_code, COUNT(*) AS served, SUM(planned) AS planned, SUM(1 - planned) AS extra FROM meal_servings
+           LEFT JOIN (SELECT meal_date, meal_code, SUM(serving_no = 1) AS served, SUM(serving_no = 1 AND planned = 1) AS planned, SUM(serving_no = 1 AND planned = 0) AS extra, SUM(serving_no > 1) AS repeats FROM meal_servings
                        WHERE meal_date BETWEEN ? AND ? GROUP BY meal_date, meal_code) sv ON sv.meal_date = d.meal_date AND sv.meal_code = d.meal_code
           ORDER BY d.meal_date, mt.sort_order`,
         [from, to, from, to]
@@ -168,6 +169,7 @@ export const REPORTS: ReportDef[] = [
       { key: "booked", label: "Booked", type: "int", total: true },
       { key: "taken", label: "Taken", type: "int", total: true },
       { key: "extra", label: "Extra", type: "int", total: true },
+      { key: "repeats", label: "Repeat servings", type: "int", total: true },
       { key: "missed", label: "Missed", type: "int", total: true },
       { key: "breakfast", label: "Breakfast", type: "int", total: true },
       { key: "lunch", label: "Lunch", type: "int", total: true },
@@ -178,10 +180,10 @@ export const REPORTS: ReportDef[] = [
       query<Row>(
         `SELECT s.reg_no, s.full_name, r.room_number AS room,
                 (SELECT COUNT(*) FROM meal_availability ma WHERE ma.student_id = s.id AND ma.available = 1 AND ma.meal_date BETWEEN ? AND ?) AS booked,
-                COUNT(ms.id) AS taken, COALESCE(SUM(1 - ms.planned), 0) AS extra,
+                COALESCE(SUM(ms.serving_no = 1), 0) AS taken, COALESCE(SUM(ms.serving_no = 1 AND ms.planned = 0), 0) AS extra, COALESCE(SUM(ms.serving_no > 1), 0) AS repeats,
                 (SELECT COUNT(*) FROM meal_availability ma LEFT JOIN meal_servings x ON x.student_id = ma.student_id AND x.meal_date = ma.meal_date AND x.meal_code = ma.meal_code
                   WHERE ma.student_id = s.id AND ma.available = 1 AND ma.meal_date BETWEEN ? AND LEAST(?, CURDATE() - INTERVAL 1 DAY) AND x.id IS NULL) AS missed,
-                SUM(ms.meal_code='breakfast') AS breakfast, SUM(ms.meal_code='lunch') AS lunch, SUM(ms.meal_code='snacks') AS snacks, SUM(ms.meal_code='dinner') AS dinner
+                SUM(ms.meal_code='breakfast' AND ms.serving_no = 1) AS breakfast, SUM(ms.meal_code='lunch' AND ms.serving_no = 1) AS lunch, SUM(ms.meal_code='snacks' AND ms.serving_no = 1) AS snacks, SUM(ms.meal_code='dinner' AND ms.serving_no = 1) AS dinner
            FROM students s
            LEFT JOIN meal_servings ms ON ms.student_id = s.id AND ms.meal_date BETWEEN ? AND ?
            LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.end_date IS NULL LEFT JOIN rooms r ON r.id = ra.room_id
@@ -193,7 +195,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "waste",
     title: "Food waste",
-    description: "Prepared, used and wasted kilograms per dish, plus plate waste.",
+    description: "Prepared and wasted kilograms per dish, plus plate waste.",
     group: "Food",
     range: true,
     columns: [
@@ -201,7 +203,6 @@ export const REPORTS: ReportDef[] = [
       { key: "meal", label: "Meal", width: 15 },
       { key: "dish", label: "Dish", width: 22 },
       { key: "prepared", label: "Prepared", type: "kg", total: true },
-      { key: "used", label: "Used", type: "kg", total: true },
       { key: "waste", label: "Wasted", type: "kg", total: true },
       { key: "reason", label: "Reason", width: 18 },
     ],

@@ -11,5 +11,5 @@ export async function GET(req: NextRequest) {
   const meal = req.nextUrl.searchParams.get("meal");
   const stats = await mealStats(localDate());
   const m = stats.find((s) => s.code === meal);
-  return NextResponse.json(m ? { booked: m.booked, served: m.served, plannedServed: m.plannedServed, extra: m.extra } : null, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(m ? { booked: m.booked, served: m.served, plannedServed: m.plannedServed, extra: m.extra, repeats: m.repeats } : null, { headers: { "Cache-Control": "no-store" } });
 }

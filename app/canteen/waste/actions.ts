@@ -9,7 +9,7 @@ import { masterLabels } from "@/lib/masters";
 import { today, type FormState } from "@/lib/utils";
 
 
-type Row = { dish: string; prepared: number | string; used: number | string; reason: string };
+type Row = { dish: string; prepared: number | string; wasted: number | string; reason: string };
 
 export async function saveProductionAction(_prev: FormState, form: FormData): Promise<FormState> {
   const session = await requireAction("waste", "add");
@@ -27,11 +27,11 @@ export async function saveProductionAction(_prev: FormState, form: FormData): Pr
   const errs: string[] = [];
   rows.forEach((r, i) => {
     const p = Number(r.prepared);
-    const u = Number(r.used);
+    const w = Number(r.wasted);
     if (String(r.dish).trim().length < 2) errs.push(`Row ${i + 1}: enter the dish name`);
     else if (!(p > 0)) errs.push(`${r.dish}: enter how much was prepared`);
-    else if (r.used === "" || !(u >= 0)) errs.push(`${r.dish}: enter how much was used`);
-    else if (u > p) errs.push(`${r.dish}: used can't be more than prepared`);
+    else if (r.wasted === "" || !(w >= 0)) errs.push(`${r.dish}: enter how much was wasted (0 if nothing)`);
+    else if (w > p) errs.push(`${r.dish}: wasted can't be more than prepared`);
     else if (r.reason && !REASONS.includes(r.reason)) errs.push(`${r.dish}: choose a valid reason`);
   });
   const plateKg = plate === "" ? null : Number(plate);
@@ -42,10 +42,11 @@ export async function saveProductionAction(_prev: FormState, form: FormData): Pr
     await execute("DELETE FROM food_production WHERE prod_date = ? AND meal_code = ?", [date, meal], conn);
     for (const r of rows) {
       const p = Number(r.prepared);
-      const u = Number(r.used);
+      const w = Number(r.wasted);
+      // Only prepared and wasted are entered; the table keeps used = prepared − wasted (waste_kg is worked out from it)
       await execute(
         "INSERT INTO food_production (prod_date, meal_code, dish, prepared_kg, used_kg, waste_reason, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [date, meal, String(r.dish).trim().slice(0, 80), p, u, p - u > 0 ? r.reason || REASONS[REASONS.length - 1] || null : null, session.uid],
+        [date, meal, String(r.dish).trim().slice(0, 80), p, Math.round((p - w) * 100) / 100, w > 0 ? r.reason || REASONS[REASONS.length - 1] || null : null, session.uid],
         conn
       );
     }

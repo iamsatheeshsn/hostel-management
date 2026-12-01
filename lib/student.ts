@@ -49,7 +49,7 @@ export async function mealDay(studentId: number, date: string, meals?: MealType[
   meals ??= await getMeals();
   const [avail, served] = await Promise.all([
     query<{ meal_code: string; available: number; source: string }>("SELECT meal_code, available, source FROM meal_availability WHERE student_id = ? AND meal_date = ?", [studentId, date]),
-    query<{ meal_code: string; served_at: string }>("SELECT meal_code, served_at FROM meal_servings WHERE student_id = ? AND meal_date = ?", [studentId, date]),
+    query<{ meal_code: string; served_at: string }>("SELECT meal_code, served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND serving_no = 1", [studentId, date]),
   ]);
   const now = new Date();
   const cur = date === localDate(now) ? currentMeal(meals, now) : null;

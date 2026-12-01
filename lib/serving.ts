@@ -7,8 +7,9 @@ import { verifyToken } from "./qr";
 export type ScanStudent = { id: number; full_name: string; reg_no: string; food_preference: string; room_number: string | null; block_code: string | null; photo_v: number | null };
 
 export type ScanResult =
-  | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string }
-  | { status: "duplicate"; student: ScanStudent; meal: string; servedAt: string }
+  | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string; /** 1 = the meal, 2+ = repeat servings */ servingNo: number }
+  /** Scanned again within a minute of being served: nothing new is recorded (the camera read the same phone twice) */
+  | { status: "duplicate"; student: ScanStudent; meal: string; servedAt: string; servingNo: number }
   | { status: "not_booked"; student: ScanStudent; meal: string; reason: string }
   | { status: "rejected"; message: string; student?: ScanStudent };
 
@@ -67,37 +68,57 @@ export async function serve(opts: { token?: string; studentId?: number; mealCode
     return { status: "rejected", student: pick(student), message: student.status === "vacated" ? "This student has left the hostel." : "This student is suspended." };
   }
 
-  const existing = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
-  if (existing) return { status: "duplicate", student: pick(student), meal: meal.name, servedAt: existing.served_at };
-
-  const avail = await queryOne<{ available: number }>("SELECT available FROM meal_availability WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
-  const planned = avail?.available === 1;
-  if (!planned && !opts.extra) {
-    return {
-      status: "not_booked",
-      student: pick(student),
-      meal: meal.name,
-      reason: student.status === "on_leave" ? "Student is marked on leave." : avail ? "Marked as not eating this meal." : "No booking for this meal.",
-    };
+  // Meals have no limit: a student can come back for more. A repeat within a minute of the last
+  // serving is treated as the camera reading the same phone twice, so nothing new is recorded.
+  const prev = await queryOne<{ n: number; last: string | null; ago: number | null; planned: number | null }>(
+    `SELECT COUNT(*) AS n, MAX(served_at) AS last, TIMESTAMPDIFF(SECOND, MAX(served_at), NOW()) AS ago, MAX(planned) AS planned
+       FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?`,
+    [student.id, date, meal.code]
+  );
+  const servedBefore = Number(prev?.n ?? 0);
+  if (servedBefore && prev?.last && Number(prev.ago ?? 0) < REPEAT_GAP_SECONDS) {
+    return { status: "duplicate", student: pick(student), meal: meal.name, servedAt: prev.last, servingNo: servedBefore };
   }
 
-  try {
-    await execute(
-      "INSERT INTO meal_servings (student_id, meal_date, meal_code, served_by, method, planned, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [student.id, date, meal.code, opts.staffId, method, planned ? 1 : 0, planned ? null : "extra"]
-    );
-  } catch (err) {
-    if (isDuplicate(err)) {
-      const again = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
-      return { status: "duplicate", student: pick(student), meal: meal.name, servedAt: again?.served_at ?? "" };
+  // The booking check applies to the first serving; repeat servings follow the first one
+  let planned: boolean;
+  if (servedBefore) planned = Number(prev?.planned) === 1;
+  else {
+    const avail = await queryOne<{ available: number }>("SELECT available FROM meal_availability WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
+    planned = avail?.available === 1;
+    if (!planned && !opts.extra) {
+      return {
+        status: "not_booked",
+        student: pick(student),
+        meal: meal.name,
+        reason: student.status === "on_leave" ? "Student is marked on leave." : avail ? "Marked as not eating this meal." : "No booking for this meal.",
+      };
     }
-    throw err;
   }
-  const row = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]);
-  return { status: "served", student: pick(student), planned, meal: meal.name, servedAt: row?.served_at ?? "" };
+
+  // Number the serving (1, 2, 3…); if two counters record one at the same moment, take the next number
+  let servingNo = servedBefore + 1;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await execute(
+        "INSERT INTO meal_servings (student_id, meal_date, meal_code, serving_no, served_by, method, planned, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [student.id, date, meal.code, servingNo, opts.staffId, method, planned ? 1 : 0, servingNo > 1 ? "repeat" : planned ? null : "extra"]
+      );
+      break;
+    } catch (err) {
+      if (!isDuplicate(err) || attempt >= 3) throw err;
+      servingNo = Number((await queryOne<{ n: number }>("SELECT MAX(serving_no) AS n FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ?", [student.id, date, meal.code]))?.n ?? 0) + 1;
+    }
+  }
+  const row = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ? AND serving_no = ?", [student.id, date, meal.code, servingNo]);
+  return { status: "served", student: pick(student), planned, meal: meal.name, servedAt: row?.served_at ?? "", servingNo };
 }
 
-export type MealStat = MealType & { booked: number; served: number; plannedServed: number; extra: number; missed: number; notBooked: number; ended: boolean; veg: number; nonVeg: number };
+/** A student scanned again within this many seconds isn't served again (the camera read the same phone twice). */
+export const REPEAT_GAP_SECONDS = 60;
+
+/** served = students who took the meal; repeats = extra servings by students who came back for more. */
+export type MealStat = MealType & { booked: number; served: number; plannedServed: number; extra: number; repeats: number; missed: number; notBooked: number; ended: boolean; veg: number; nonVeg: number };
 
 /** Booked / served / missed counts for every meal on a date. */
 export async function mealStats(date: string): Promise<MealStat[]> {
@@ -108,7 +129,10 @@ export async function mealStats(date: string): Promise<MealStat[]> {
         WHERE ma.meal_date = ? AND ma.available = 1 GROUP BY ma.meal_code`,
       [date]
     ),
-    query<{ meal_code: string; n: number; planned: number }>("SELECT meal_code, COUNT(*) AS n, SUM(planned) AS planned FROM meal_servings WHERE meal_date = ? GROUP BY meal_code", [date]),
+    query<{ meal_code: string; n: number; planned: number; repeats: number }>(
+      "SELECT meal_code, SUM(serving_no = 1) AS n, SUM(serving_no = 1 AND planned = 1) AS planned, SUM(serving_no > 1) AS repeats FROM meal_servings WHERE meal_date = ? GROUP BY meal_code",
+      [date]
+    ),
     queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM students WHERE status IN ('active','on_leave')"),
   ]);
   const now = new Date();
@@ -126,6 +150,7 @@ export async function mealStats(date: string): Promise<MealStat[]> {
       served: Number(s?.n ?? 0),
       plannedServed,
       extra: Number(s?.n ?? 0) - plannedServed,
+      repeats: Number(s?.repeats ?? 0),
       missed: ended ? Math.max(0, bookedN - plannedServed) : 0,
       notBooked: Math.max(0, Number(residents?.n ?? 0) - bookedN),
       ended,

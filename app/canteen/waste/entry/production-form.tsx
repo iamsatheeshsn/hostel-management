@@ -9,7 +9,7 @@ import { ConfirmButton } from "@/components/ui/confirm";
 import { cn } from "@/lib/utils";
 import { saveProductionAction } from "../actions";
 
-type Row = { key: number; dish: string; prepared: string; used: string; reason: string };
+type Row = { key: number; dish: string; prepared: string; wasted: string; reason: string };
 
 export function ProductionForm({
   date,
@@ -21,7 +21,7 @@ export function ProductionForm({
 }: {
   date: string;
   meal: string;
-  initial: { dish: string; prepared: number | null; used: number | null; reason: string | null }[];
+  initial: { dish: string; prepared: number | null; wasted: number | null; reason: string | null }[];
   plate: number | null;
   served: number;
   reasons: { value: string; label: string }[];
@@ -29,45 +29,43 @@ export function ProductionForm({
   const firstReason = reasons[0]?.value ?? "";
   const [state, action] = useActionState(saveProductionAction, null);
   const [rows, setRows] = useState<Row[]>(() =>
-    (initial.length ? initial : [{ dish: "", prepared: null, used: null, reason: null }]).map((r, i) => ({
+    (initial.length ? initial : [{ dish: "", prepared: null, wasted: null, reason: null }]).map((r, i) => ({
       key: i + 1,
       dish: r.dish,
       prepared: r.prepared == null ? "" : String(r.prepared),
-      used: r.used == null ? "" : String(r.used),
+      wasted: r.wasted == null ? "" : String(r.wasted),
       reason: r.reason ?? firstReason,
     }))
   );
   const [plateKg, setPlateKg] = useState(plate == null ? "" : String(plate));
   const set = (key: number, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const prepared = rows.reduce((a, r) => a + (Number(r.prepared) || 0), 0);
-  const used = rows.reduce((a, r) => a + (Number(r.used) || 0), 0);
-  const cooked = Math.max(0, prepared - used);
+  const cooked = rows.reduce((a, r) => a + (Number(r.wasted) || 0), 0);
   const total = cooked + (Number(plateKg) || 0);
 
   return (
     <form action={action} className="space-y-5">
       <input type="hidden" name="prod_date" value={date} />
       <input type="hidden" name="meal_code" value={meal} />
-      <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ dish, prepared, used, reason }) => ({ dish, prepared, used, reason })))} />
+      <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ dish, prepared, wasted, reason }) => ({ dish, prepared, wasted, reason })))} />
       <FormAlert state={state} />
 
       <Card className="overflow-hidden">
-        <div className="hidden grid-cols-[1fr_120px_120px_110px_170px_40px] gap-3 border-b border-line bg-canvas/60 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted xl:grid">
+        <div className="hidden grid-cols-[1fr_130px_130px_80px_190px_40px] gap-3 border-b border-line bg-canvas/60 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted xl:grid">
           <span>Dish</span>
           <span>Prepared (kg)</span>
-          <span>Used (kg)</span>
-          <span className="text-right">Wasted</span>
+          <span>Wasted (kg)</span>
+          <span className="text-right">Share</span>
           <span>Reason</span>
           <span />
         </div>
         <div className="divide-y divide-line">
           {rows.map((r) => {
             const p = Number(r.prepared) || 0;
-            const u = r.used === "" ? null : Number(r.used);
-            const waste = u == null ? null : p - u;
-            const bad = u != null && u > p;
+            const waste = r.wasted === "" ? null : Number(r.wasted);
+            const bad = waste != null && (waste < 0 || (p > 0 && waste > p));
             return (
-              <div key={r.key} className="grid grid-cols-2 items-center gap-3 px-5 py-3.5 xl:grid-cols-[1fr_120px_120px_110px_170px_40px]">
+              <div key={r.key} className="grid grid-cols-2 items-center gap-3 px-5 py-3.5 xl:grid-cols-[1fr_130px_130px_80px_190px_40px]">
                 <div className="col-span-2 flex items-center gap-2 xl:contents">
                   <Input aria-label="Dish" value={r.dish} onChange={(e) => set(r.key, { dish: e.target.value })} placeholder="Dish, e.g. Rice" />
                   <ConfirmButton
@@ -83,10 +81,10 @@ export function ProductionForm({
                   </ConfirmButton>
                 </div>
                 <Input aria-label="Prepared kg" type="number" step="0.1" min="0" inputMode="decimal" value={r.prepared} onChange={(e) => set(r.key, { prepared: e.target.value })} placeholder="Prepared kg" />
-                <Input aria-label="Used kg" type="number" step="0.1" min="0" inputMode="decimal" value={r.used} onChange={(e) => set(r.key, { used: e.target.value })} placeholder="Used kg" invalid={bad} />
+                <Input aria-label="Wasted kg" type="number" step="0.1" min="0" inputMode="decimal" value={r.wasted} onChange={(e) => set(r.key, { wasted: e.target.value })} placeholder="Wasted kg" invalid={bad} />
                 <p className={cn("font-semibold tabular-nums xl:text-right", bad ? "text-rose-600" : waste && waste > 0 ? "text-saffron-700" : "text-muted")}>
-                  <span className="text-xs font-medium text-muted xl:hidden">Wasted: </span>
-                  {bad ? "Too high" : waste == null ? "—" : `${waste.toFixed(1)} kg`}
+                  <span className="text-xs font-medium text-muted xl:hidden">Share wasted: </span>
+                  {bad ? "Too high" : waste == null || !p ? "—" : `${Math.round((waste / p) * 100)}%`}
                 </p>
                 <Select aria-label="Reason" value={r.reason} onChange={(e) => set(r.key, { reason: e.target.value })} disabled={!waste || waste <= 0} className="h-10 text-[13px]">
                   {reasons.map((o) => (
@@ -100,7 +98,7 @@ export function ProductionForm({
           })}
         </div>
         <div className="border-t border-line px-5 py-3">
-          <button type="button" onClick={() => setRows((all) => [...all, { key: Date.now(), dish: "", prepared: "", used: "", reason: firstReason }])} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
+          <button type="button" onClick={() => setRows((all) => [...all, { key: Date.now(), dish: "", prepared: "", wasted: "", reason: firstReason }])} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
             <Plus className="size-4" /> Add dish
           </button>
         </div>
@@ -130,7 +128,7 @@ export function ProductionForm({
 
       <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/90 p-3 shadow-pop backdrop-blur">
         <p className="pl-2 text-sm text-muted">
-          Waste = prepared − used. {served} student{served === 1 ? "" : "s"} were served.
+          Enter what was cooked and what was thrown away. {served} student{served === 1 ? "" : "s"} were served.
         </p>
         <SubmitButton pendingText="Saving…">Save</SubmitButton>
       </div>
