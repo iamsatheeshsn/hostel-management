@@ -148,27 +148,14 @@ export function StudentQr({ studentId }: { studentId: number }) {
   const c = 2 * Math.PI * r;
   return (
     <div className="space-y-4">
+      {/* The code itself is never touched, so nothing covers it while the counter phone scans it */}
       <div
-        role="button"
-        tabIndex={0}
-        aria-pressed={shown}
-        aria-label={shown ? "Your meal QR code. Let go to hide it." : "Press and hold to show your meal QR code"}
-        onPointerDown={(e) => {
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId); // keep it shown if the finger slides a little
-          } catch {}
-          setShown(true);
-        }}
-        onPointerUp={() => setShown(false)}
-        onPointerCancel={() => setShown(false)}
-        onLostPointerCapture={() => setShown(false)}
-        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setShown(true))}
-        onKeyUp={(e) => (e.key === " " || e.key === "Enter") && setShown(false)}
-        onBlur={() => setShown(false)}
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
+        aria-label={shown ? "Your meal QR code" : "Your meal QR code is hidden. Hold the button below to show it."}
+        role="img"
         className={cn(
-          "relative mx-auto aspect-square w-full max-w-[290px] cursor-pointer touch-none select-none overflow-hidden rounded-[22px] p-3 outline-none ring-1 transition [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-brand-500",
+          "relative mx-auto aspect-square w-full max-w-[290px] select-none overflow-hidden rounded-[22px] p-3 ring-1 transition [-webkit-touch-callout:none]",
           shown ? "ring-brand-300" : "ring-line"
         )}
       >
@@ -184,18 +171,46 @@ export function StudentQr({ studentId }: { studentId: number }) {
           <>
             <div className="pointer-events-none size-full scale-110 opacity-60 blur-[10px] [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: DECOY }} aria-hidden />
             <div className="pointer-events-none absolute inset-0 grid place-items-center bg-white/40">
-              <div className="flex flex-col items-center text-center">
-                <span className="relative grid size-16 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/40">
-                  <span className="absolute inset-0 animate-ping rounded-full bg-brand-400/40" />
-                  <Fingerprint className="relative size-8" />
+              <div className="flex flex-col items-center px-6 text-center">
+                <span className="grid size-12 place-items-center rounded-full bg-white text-brand-600 shadow-md ring-1 ring-line">
+                  <Fingerprint className="size-6" />
                 </span>
-                <p className="mt-3 text-[15px] font-bold text-ink-900">Press and hold</p>
-                <p className="text-xs font-medium text-muted">to show your code at the counter</p>
+                <p className="mt-2.5 text-[15px] font-bold text-ink-900">Code hidden</p>
+                <p className="text-xs font-medium text-muted">Hold the button below to show it</p>
               </div>
             </div>
           </>
         )}
       </div>
+
+      {/* Hold here (below the code) to show it */}
+      <button
+        type="button"
+        aria-pressed={shown}
+        onPointerDown={(e) => {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId); // keep it shown if the thumb slides a little
+          } catch {}
+          setShown(true);
+        }}
+        onPointerUp={() => setShown(false)}
+        onPointerCancel={() => setShown(false)}
+        onLostPointerCapture={() => setShown(false)}
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setShown(true))}
+        onKeyUp={(e) => (e.key === " " || e.key === "Enter") && setShown(false)}
+        onBlur={() => setShown(false)}
+        onContextMenu={(e) => e.preventDefault()}
+        className={cn(
+          "relative flex h-16 w-full touch-none select-none items-center justify-center gap-3 overflow-hidden rounded-2xl text-[15px] font-bold text-white outline-none transition [-webkit-touch-callout:none] focus-visible:ring-4 focus-visible:ring-brand-300",
+          shown ? "scale-[0.98] bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-inner" : "bg-gradient-to-r from-brand-500 to-brand-700 shadow-lg shadow-brand-600/30"
+        )}
+      >
+        <span className="relative grid size-9 place-items-center">
+          {!shown && <span className="absolute inset-0 animate-ping rounded-full bg-white/30" />}
+          <Fingerprint className="relative size-6" />
+        </span>
+        {shown ? "Showing · keep holding" : "Press and hold to show"}
+      </button>
       <p className="flex items-center justify-center gap-2 text-[13px] font-semibold text-body" aria-live="off">
         <span className={cn("size-2 rounded-full", shown ? "animate-pulse bg-emerald-500" : "bg-ink-300")} />
         <span className="num tabular-nums">{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>

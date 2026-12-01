@@ -248,7 +248,7 @@ The UI brand name **Hostelry** is a working name. The college name, meal timings
 
 ## QR Meal Verification Design
 
-A fixed QR built from mobile + email can be screenshotted and shared, and cannot be revoked. Instead, the app uses a **dynamic signed QR shown by the student and scanned by the counter**. The code is **shown only while the student presses and holds it**, and hides when they let go, switch apps or leave the window; a website cannot block screenshots outright, so this makes them hard to take and the 30-second slot makes any screenshot expire quickly.
+A fixed QR built from mobile + email can be screenshotted and shared, and cannot be revoked. Instead, the app uses a **dynamic signed QR shown by the student and scanned by the counter**. The code is **shown only while the student presses and holds the button under it** (the finger never covers the code, so the counter can scan it), and hides when they let go, switch apps or leave the window; a website cannot block screenshots outright, so this makes them hard to take and the 30-second slot makes any screenshot expire quickly.
 
 ```
 Registration:  secret = HMAC-SHA256(MASTER_KEY, mobile + email + student_id + salt)
