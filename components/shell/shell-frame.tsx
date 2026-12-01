@@ -338,7 +338,7 @@ export function ShellFrame({
   const dateLabel = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div data-portal={role} data-density="compact" className="relative min-h-dvh bg-canvas lg:pl-[272px] print:!pl-0">
+    <div data-portal={role} data-density="compact" className="relative min-h-screen-compact bg-canvas lg:pl-[272px] print:!pl-0">
       {/* Soft colour glow behind the top of every page */}
       <div className="portal-glow pointer-events-none absolute inset-x-0 top-0 h-[420px] print:hidden" aria-hidden />
 

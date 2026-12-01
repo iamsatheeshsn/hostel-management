@@ -105,12 +105,16 @@
    spacing are smaller and more fits on the screen. Printing (reports, asset labels) is never scaled. */
 @media screen {
   [data-density="compact"] { zoom: 0.875; }
-  /* Screen-height units are scaled by the zoom too, so full-height screens would stop short of the
-     bottom: scale them back up to the real screen height. */
-  [data-density="compact"].min-h-dvh,
-  [data-density="compact"] .min-h-dvh { min-height: calc(100dvh / 0.875); }
-  [data-density="compact"].h-dvh,
-  [data-density="compact"] .h-dvh { height: calc(100dvh / 0.875); }
+}
+
+/* Full screen height for elements inside (or on) a compact area. Screen-height units are scaled by
+   the zoom too, so plain min-h-dvh would stop short of the bottom of the screen. A utility (not an
+   override) so responsive classes such as sm:min-h-0 still win. */
+@utility min-h-screen-compact {
+  min-height: 100dvh;
+  @media screen {
+    min-height: calc(100dvh / 0.875);
+  }
 }
 
 @media print {

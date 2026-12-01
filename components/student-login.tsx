@@ -38,16 +38,16 @@ export function StudentLogin({ college, next }: { college: string; next?: string
 export function AppLogin({ app, college, next }: { app: AppKind; college: string; next?: string }) {
   const a = APP[app];
   return (
-    <div data-portal={app} data-density="compact" className="min-h-dvh">
+    <div data-portal={app} data-density="compact" className="min-h-screen-compact">
       {/* Keeps the browser's install offer if it arrives before the page has finished loading */}
       <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_SCRIPT }} />
-      <div className="relative isolate flex min-h-dvh justify-center overflow-clip bg-ink-950 sm:items-center sm:py-8">
+      <div className="relative isolate flex min-h-screen-compact justify-center overflow-clip bg-ink-950 sm:items-center sm:py-8">
         {/* Page backdrop (visible around the phone frame on larger screens) */}
         <div className="grain absolute inset-0 -z-20" />
         <div className="dots absolute inset-0 -z-20 opacity-60" />
 
         {/* The app: full screen on a phone, a phone-sized frame on a computer */}
-        <div className="relative isolate w-full overflow-clip bg-ink-950 text-white sm:h-[min(860px,calc(100dvh-4rem))] sm:max-w-[400px] sm:rounded-[44px] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-white/15">
+        <div className="relative isolate w-full overflow-clip bg-ink-950 text-white sm:h-[min(860px,calc((100dvh-4rem)/0.875))] sm:max-w-[400px] sm:rounded-[44px] sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-white/15">
           {/* App backdrop, clipped on its own so it can never widen the screen */}
           <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
             <div className="absolute -left-24 top-10 size-80 rounded-full bg-brand-600/40 blur-[90px]" />
@@ -56,7 +56,7 @@ export function AppLogin({ app, college, next }: { app: AppKind; college: string
           </div>
 
           {/* Scrolls inside the frame when the window is short */}
-          <div className="flex min-h-dvh flex-col sm:h-full sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
+          <div className="flex min-h-screen-compact flex-col sm:h-full sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
 
           {/* Top area: app identity */}
           <div className="flex flex-1 flex-col px-6 pb-8 pt-[max(1rem,calc(env(safe-area-inset-top)/0.875))] [@media(max-height:720px)]:pb-5">

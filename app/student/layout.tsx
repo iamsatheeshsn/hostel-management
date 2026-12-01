@@ -26,14 +26,14 @@ export default async function StudentLayout({ children }: { children: React.Reac
   scheduleJobs();
   const [settings, unread, photoV] = await Promise.all([getSettings(), unreadCount(session.uid), userPhotoV(session.uid)]);
   return (
-    <div data-portal="student" data-density="compact" className="min-h-dvh bg-ink-950">
+    <div data-portal="student" data-density="compact" className="min-h-screen-compact bg-ink-950">
       {/* Backdrop around the app column on wide screens */}
       <div className="pointer-events-none fixed inset-0 hidden sm:block" aria-hidden>
         <div className="grain absolute inset-0" />
         <div className="dots absolute inset-0 opacity-40" />
       </div>
 
-      <div className="student-app relative mx-auto min-h-dvh max-w-[440px] overflow-x-clip bg-canvas sm:shadow-[0_0_80px_-10px_rgb(0_0_0/0.6)] sm:ring-1 sm:ring-white/10">
+      <div className="student-app relative mx-auto min-h-screen-compact max-w-[440px] overflow-x-clip bg-canvas sm:shadow-[0_0_80px_-10px_rgb(0_0_0/0.6)] sm:ring-1 sm:ring-white/10">
         {/* Aurora glow behind the top of every screen */}
         <div className="aurora pointer-events-none absolute inset-x-0 top-0 h-[340px]" aria-hidden />
         <StudentBackdrop />
