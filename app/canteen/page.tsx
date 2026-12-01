@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChefHat, Clock, Lock, QrCode, Receipt, Repeat, Scale, UserPlus, UserX } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, ChefHat, Clock, Drumstick, Leaf, Lock, QrCode, Receipt, Repeat, Scale, UserPlus, UserX } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { query } from "@/lib/db";
@@ -47,7 +47,9 @@ export default async function CanteenHome() {
   const FocusIcon = focus ? MEAL_ICON[focus.code] : ChefHat;
   const toCome = fs ? Math.max(0, fs.booked - fs.plannedServed) : 0;
   const ring = 2 * Math.PI * 42;
-  const servedPct = fs ? pct(fs.plannedServed, fs.booked) : 0;
+  // Before a meal starts nothing is served yet: show how many are booked out of everyone instead
+  const upcoming = !cur && !!nxt && !!fs;
+  const servedPct = !fs ? 0 : upcoming ? pct(fs.booked, fs.booked + fs.notBooked) : pct(fs.plannedServed, fs.booked);
   const totals = todayStats.reduce((a, s) => ({ served: a.served + s.served, booked: a.booked + s.booked }), { served: 0, booked: 0 });
   const markedPct = pct(Number(r.marked), Number(r.total));
 
@@ -111,18 +113,26 @@ export default async function CanteenHome() {
                 </svg>
                 <div className="absolute inset-0 grid place-items-center text-center">
                   <div>
-                    <p className="num text-3xl font-semibold leading-none">{fs.served}</p>
-                    <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/60">of {fs.booked} booked</p>
+                    <p className="num text-3xl font-semibold leading-none">{upcoming ? fs.booked : fs.served}</p>
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/60">{upcoming ? `booked of ${fs.booked + fs.notBooked}` : `of ${fs.booked} booked`}</p>
                   </div>
                 </div>
               </div>
               <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-                {[
-                  { label: "To come", value: toCome, icon: Clock, cls: "text-saffron-300" },
-                  { label: "Extra", value: fs.extra, icon: UserPlus, cls: "text-sky-200" },
-                  { label: "Repeats", value: fs.repeats, icon: Repeat, cls: "text-violet-200" },
-                  { label: "Missed", value: fs.missed, icon: UserX, cls: "text-rose-200" },
-                ].map((s) => (
+                {(upcoming
+                  ? [
+                      { label: "Veg", value: fs.veg, icon: Leaf, cls: "text-emerald-200" },
+                      { label: "Non-veg", value: fs.nonVeg, icon: Drumstick, cls: "text-rose-200" },
+                      { label: "Not eating", value: fs.notBooked, icon: UserX, cls: "text-white/70" },
+                      { label: "Served today", value: totals.served, icon: CheckCircle2, cls: "text-saffron-300" },
+                    ]
+                  : [
+                      { label: "To come", value: toCome, icon: Clock, cls: "text-saffron-300" },
+                      { label: "Extra", value: fs.extra, icon: UserPlus, cls: "text-sky-200" },
+                      { label: "Repeats", value: fs.repeats, icon: Repeat, cls: "text-violet-200" },
+                      { label: "Missed", value: fs.missed, icon: UserX, cls: "text-rose-200" },
+                    ]
+                ).map((s) => (
                   <div key={s.label} className="rounded-2xl bg-white/[0.07] px-3 py-2 ring-1 ring-white/10">
                     <p className="flex items-center gap-1.5 text-[10.5px] font-semibold text-white/60">
                       <s.icon className={cn("size-3.5", s.cls)} />

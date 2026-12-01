@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Clock, History, Lock, MoonStar, Repeat, UserPlus, UserX } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Clock, Drumstick, History, Leaf, Lock, MoonStar, Repeat, UserPlus, UserX } from "lucide-react";
 import { query } from "@/lib/db";
 import { addDays, currentMeal, formatTime, getMeals, hhmm, localDate, mealEnded, nextMeal, roundInfo } from "@/lib/meals";
 import { mealStats } from "@/lib/serving";
@@ -84,10 +84,19 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
   );
   const ringSrc = fs ?? totals;
   const ring = 2 * Math.PI * 42;
-  const ringPct = pct(ringSrc.plannedServed, ringSrc.booked);
+  // Before a meal starts nothing is served yet: show how many are booked out of everyone instead
+  const upcoming = !!nxt && !!fs;
+  const ringPct = upcoming && fs ? pct(fs.booked, fs.booked + fs.notBooked) : pct(ringSrc.plannedServed, ringSrc.booked);
   const FocusIcon = focus ? MEAL_ICON[focus.code] ?? ChefHat : CalendarDays;
   const dayLabel = formatDate(date, { weekday: "long", day: "numeric", month: "long" });
-  const heroTiles = fs
+  const heroTiles = upcoming && fs
+    ? [
+        { label: "Veg", value: fs.veg, icon: Leaf, cls: "text-emerald-200" },
+        { label: "Non-veg", value: fs.nonVeg, icon: Drumstick, cls: "text-rose-200" },
+        { label: "Not eating", value: fs.notBooked, icon: UserX, cls: "text-white/70" },
+        { label: "Served today", value: totals.served, icon: CheckCircle2, cls: "text-saffron-300" },
+      ]
+    : fs
     ? [
         { label: "To come", value: Math.max(0, fs.booked - fs.plannedServed), icon: Clock, cls: "text-saffron-300" },
         { label: "Extra", value: fs.extra, icon: UserPlus, cls: "text-sky-200" },
@@ -191,8 +200,10 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
               </svg>
               <div className="absolute inset-0 grid place-items-center text-center">
                 <div>
-                  <p className="num text-3xl font-semibold leading-none">{ringSrc.served}</p>
-                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/60">of {ringSrc.booked} booked</p>
+                  <p className="num text-3xl font-semibold leading-none">{upcoming ? ringSrc.booked : ringSrc.served}</p>
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/60">
+                    {upcoming && fs ? `booked of ${fs.booked + fs.notBooked}` : `of ${ringSrc.booked} booked`}
+                  </p>
                 </div>
               </div>
             </div>
