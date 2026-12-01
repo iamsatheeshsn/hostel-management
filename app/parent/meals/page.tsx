@@ -168,20 +168,18 @@ export default async function ParentMeals({ searchParams }: { searchParams: Prom
             const st = STATE[m.state];
             return (
               <div key={m.code} className={cn("relative overflow-hidden rounded-[18px] p-3 ring-1", col.soft, col.ring, m.state === "serving" && "ring-2 ring-saffron-400")}>
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-start justify-between gap-2">
                   <span className={cn("grid size-9 shrink-0 place-items-center rounded-[12px] bg-gradient-to-br text-white shadow-sm", col.tile)}>
                     <Icon className="size-[17px]" />
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold leading-tight text-body">{m.name}</p>
-                    <p className="truncate text-[11px] text-muted">
-                      {formatTime(m.start_time)} – {formatTime(m.end_time)}
-                    </p>
-                  </div>
+                  {m.state === "served" && <Check className="size-4 text-brand-600" strokeWidth={3} />}
+                  {m.state === "missed" && <X className="size-4 text-rose-500" strokeWidth={3} />}
                 </div>
-                <span className={cn("mt-2.5 inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10.5px] font-bold", st.chip)}>
-                  {m.state === "served" && <Check className="size-3" strokeWidth={3} />}
-                  {m.state === "missed" && <X className="size-3" strokeWidth={3} />}
+                <p className="mt-2 truncate text-[14px] font-semibold leading-tight text-body">{m.name}</p>
+                <p className="truncate text-[11.5px] text-muted">
+                  {formatTime(m.start_time)} – {formatTime(m.end_time)}
+                </p>
+                <span className={cn("mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10.5px] font-bold", st.chip)}>
                   {m.state === "served" && m.servedAt ? `Taken ${servedTime(m)}` : st.label}
                 </span>
               </div>

@@ -251,8 +251,8 @@ function AlertCard({ r, when }: { r: Row; when: string }) {
         </div>
         <p className="mt-0.5 line-clamp-3 whitespace-pre-line text-[12.5px] leading-relaxed text-muted">{r.body}</p>
         <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-          <span className="truncate text-muted">
-            {EVENT_LABEL[r.event] ?? r.event} · {when}
+          <span className="truncate text-muted" title={EVENT_LABEL[r.event] ?? r.event}>
+            {when}
           </span>
           {r.link && (
             <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-brand-700">

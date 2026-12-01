@@ -44,7 +44,7 @@ export function ParentTopBar({ initials, unread, photo }: { initials: string; un
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 pt-[calc(env(safe-area-inset-top)/0.875)] transition-[background-color,box-shadow,backdrop-filter] duration-300",
+        "sticky top-0 z-20 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-300",
         scrolled && "bg-canvas/80 shadow-[0_1px_0_rgb(11_29_51/0.08)] backdrop-blur-xl"
       )}
     >
@@ -92,7 +92,7 @@ export function ParentTabBar({ unread }: { unread: number }) {
   useAppServiceWorker();
 
   return (
-    <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[440px] -translate-x-1/2 px-3 pb-[calc(env(safe-area-inset-bottom)/0.875_+_10px)] print:hidden" aria-label="Parent app">
+    <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[440px] -translate-x-1/2 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] print:hidden" aria-label="Parent app">
       <ul className="grid grid-cols-5 items-center rounded-[28px] bg-ink-950/92 px-1.5 py-1.5 shadow-[0_18px_40px_-12px_rgb(6_18_31/0.65)] ring-1 ring-white/10 backdrop-blur-xl">
         {tabs.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);

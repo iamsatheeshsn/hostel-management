@@ -100,8 +100,8 @@
   &::-webkit-scrollbar { display: none; }
 }
 
-/* Compact layout for every portal and the student and parent apps (data-density="compact" on the
-   portal frame or app column and its popups): everything is drawn at 87.5% on every screen size, so text, cards, tables and
+/* Compact layout for every portal except the student and parent apps (data-density="compact" on the
+   portal frame and its popups): everything is drawn at 87.5% on every screen size, so text, cards, tables and
    spacing are smaller and more fits on the screen. Printing (reports, asset labels) is never scaled. */
 @media screen {
   [data-density="compact"] { zoom: 0.875; }

@@ -16,7 +16,7 @@ export function LargeTitle({ title, kicker, sub, action }: { title: string; kick
     <header className="flex items-end justify-between gap-3 pb-1 pt-2">
       <div className="min-w-0">
         {kicker && <p className="text-[13px] font-semibold text-brand-600">{kicker}</p>}
-        <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink-900">{title}</h1>
+        <h1 className="font-display text-[2rem] font-semibold leading-tight tracking-tight text-ink-900">{title}</h1>
         {sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}
       </div>
       {action}
@@ -36,7 +36,7 @@ export function SectionLabel({ children, action }: { children: React.ReactNode; 
 
 /** White rounded card used for every block in the student app. */
 export function AppCard({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <section className={cn("rounded-[22px] bg-white shadow-[0_1px_2px_rgb(30_10_60/0.04),0_8px_24px_-12px_rgb(60_20_120/0.18)] ring-1 ring-line/70", className)}>{children}</section>;
+  return <section className={cn("rounded-[26px] bg-white shadow-[0_1px_2px_rgb(30_10_60/0.04),0_8px_24px_-12px_rgb(60_20_120/0.18)] ring-1 ring-line/70", className)}>{children}</section>;
 }
 
 /** Settings-style list group: rows separated by hairlines, like a phone's Settings app. */
