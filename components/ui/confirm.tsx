@@ -49,10 +49,12 @@ export function ConfirmButton(props: WithAction | WithCallback) {
   const { title, message, confirmLabel = "Delete", cancelLabel = "Cancel", tone = "danger", className, disabled, label, children } = props;
   const [open, setOpen] = useState(false);
   const [portal, setPortal] = useState<string | null>(null);
+  const [density, setDensity] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
   function show() {
     setPortal(trigger.current?.closest("[data-portal]")?.getAttribute("data-portal") ?? null);
+    setDensity(trigger.current?.closest("[data-density]")?.getAttribute("data-density") ?? null);
     setOpen(true);
   }
 
@@ -64,6 +66,7 @@ export function ConfirmButton(props: WithAction | WithCallback) {
       {open && (
         <ConfirmDialog
           portal={portal}
+          density={density}
           tone={tone}
           title={title}
           message={message}
@@ -112,6 +115,7 @@ export function ConfirmButton(props: WithAction | WithCallback) {
 
 function ConfirmDialog({
   portal,
+  density,
   tone,
   title,
   message,
@@ -119,6 +123,8 @@ function ConfirmDialog({
   children,
 }: {
   portal: string | null;
+  /** "compact" when opened from a compact portal (the popup lives on <body>, outside the page) */
+  density: string | null;
   tone: Tone;
   title: string;
   message?: React.ReactNode;
@@ -136,6 +142,7 @@ function ConfirmDialog({
     <dialog
       ref={ref}
       data-portal={portal ?? undefined}
+      data-density={density ?? undefined}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-line bg-white p-0 text-body shadow-pop backdrop:bg-ink-950/55 backdrop:backdrop-blur-sm open:animate-fade-up"
