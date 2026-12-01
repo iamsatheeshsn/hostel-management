@@ -12,6 +12,8 @@ export type NotifyInput = {
   toStaff?: boolean;
   subject: string;
   text: string;
+  /** The same alert worded for the student ("You missed…"); without it the student gets `subject`/`text`. */
+  forStudent?: { subject: string; text: string };
   links?: { parent?: string; student?: string; staff?: string };
   dedupe?: string;
 };
@@ -115,12 +117,13 @@ export async function notify(input: NotifyInput) {
       if (r.email) rows.push({ channel: "email", to: r.email, status: "queued" });
       if (r.whatsapp && waMode !== "off") rows.push({ channel: "whatsapp", to: r.whatsapp, status: waMode === "api" ? "queued" : "manual" });
     }
+    const msg = r.type === "student" && input.forStudent ? input.forStudent : input;
     for (const row of rows) {
       const key = input.dedupe ? `${input.dedupe}:${r.type}:${r.userId ?? row.to}:${row.channel}`.slice(0, 120) : null;
       const res = await execute(
         `INSERT IGNORE INTO notifications (event, student_id, recipient_type, recipient_user_id, channel, to_address, subject, body, link, status, sent_at, dedupe_key)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [input.event, input.studentId ?? null, r.type, r.userId, row.channel, row.to, input.subject.slice(0, 200), input.text, r.link ?? null, row.status, row.status === "sent" ? new Date() : null, key]
+        [input.event, input.studentId ?? null, r.type, r.userId, row.channel, row.to, msg.subject.slice(0, 200), msg.text, r.link ?? null, row.status, row.status === "sent" ? new Date() : null, key]
       );
       created += res.affectedRows;
     }

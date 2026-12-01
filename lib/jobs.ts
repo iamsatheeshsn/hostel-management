@@ -39,6 +39,10 @@ export async function missedMealCheck(now = new Date()) {
           toStudent: true,
           subject: `${s.full_name} missed ${m.name.toLowerCase()} today`,
           text: `${s.full_name} was booked for ${m.name.toLowerCase()} today (${formatTime(m.start_time)} – ${formatTime(m.end_time)}) but did not take it.`,
+          forStudent: {
+            subject: `You missed ${m.name.toLowerCase()} today`,
+            text: `You were booked for ${m.name.toLowerCase()} today (${formatTime(m.start_time)} – ${formatTime(m.end_time)}) but did not take it. Your parent has been told.\nIf you won't eat a meal, switch it off in the app before the cut-off.`,
+          },
           links: { parent: "/parent", student: "/student/meals" },
           dedupe: `missed:${s.id}:${date}:${m.code}`,
         });
@@ -62,6 +66,10 @@ export async function missedMealCheck(now = new Date()) {
         toStudent: true,
         subject: `${s.full_name} missed meals today`,
         text: `Today ${s.full_name} was booked for, but did not take: ${s.meals}.`,
+        forStudent: {
+          subject: "You missed meals today",
+          text: `Today you were booked for, but did not take: ${s.meals}. Your parent has been told.\nIf you won't eat a meal, switch it off in the app before the cut-off.`,
+        },
         links: { parent: "/parent", student: "/student/meals" },
         dedupe: `missed-digest:${s.id}:${date}`,
       });

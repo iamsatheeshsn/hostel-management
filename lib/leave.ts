@@ -108,6 +108,15 @@ export async function decideLeave(leaveId: number, approve: boolean, note: strin
     text: approve
       ? `The hostel has approved ${name}'s leave from ${fmtDT(leave.from_at)} to ${fmtDT(leave.to_at)}.${note ? `\nNote: ${note}` : ""}\nMeals during this time have been cancelled. You'll get a message when ${name.split(" ")[0]} leaves and returns.`
       : `The hostel has not approved ${name}'s leave from ${fmtDT(leave.from_at)} to ${fmtDT(leave.to_at)}.${note ? `\nReason: ${note}` : ""}`,
+    forStudent: approve
+      ? {
+          subject: "Your leave is approved",
+          text: `You may leave from ${fmtDT(leave.from_at)} and must be back by ${fmtDT(leave.to_at)}.${note ? `\nNote: ${note}` : ""}\nYour meals during this time have been cancelled. Sign out at the gate when you leave.`,
+        }
+      : {
+          subject: "Your leave was not approved",
+          text: `The hostel has not approved your leave from ${fmtDT(leave.from_at)} to ${fmtDT(leave.to_at)}.${note ? `\nReason: ${note}` : ""}`,
+        },
     links: { parent: "/parent/leave", student: "/student/leave" },
     dedupe: `leave_decided:${leaveId}`,
   });
@@ -166,6 +175,9 @@ export async function decideExtension(leaveId: number, approve: boolean, byUser:
     toStudent: true,
     subject: approve ? `Leave extended for ${name}` : `Leave extension not approved for ${name}`,
     text: approve ? `${name} may now return by ${fmtDT(l.ext_to_at)}.` : `${name} should return by ${fmtDT(l.to_at)} as originally approved.`,
+    forStudent: approve
+      ? { subject: "Your leave is extended", text: `You may now return by ${fmtDT(l.ext_to_at)}.` }
+      : { subject: "Your extension was not approved", text: `Please return by ${fmtDT(l.to_at)} as originally approved.` },
     links: { parent: "/parent/leave", student: "/student/leave" },
     dedupe: `ext_dec:${leaveId}:${l.ext_to_at}`,
   });
