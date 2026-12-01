@@ -26,7 +26,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
   scheduleJobs();
   const [settings, unread, photoV] = await Promise.all([getSettings(), unreadCount(session.uid), userPhotoV(session.uid)]);
   return (
-    <div data-portal="student" className="min-h-dvh bg-ink-950">
+    <div data-portal="student" data-density="compact" className="min-h-dvh bg-ink-950">
       {/* Backdrop around the app column on wide screens */}
       <div className="pointer-events-none fixed inset-0 hidden sm:block" aria-hidden>
         <div className="grain absolute inset-0" />

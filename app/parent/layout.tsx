@@ -27,7 +27,7 @@ export default async function ParentLayout({ children }: { children: React.React
   scheduleJobs();
   const [unread, photoV] = await Promise.all([unreadCount(session.uid), userPhotoV(session.uid)]);
   return (
-    <div data-portal="parent" className="min-h-dvh bg-ink-950">
+    <div data-portal="parent" data-density="compact" className="min-h-dvh bg-ink-950">
       {/* Backdrop around the app column on wide screens */}
       <div className="pointer-events-none fixed inset-0 hidden sm:block" aria-hidden>
         <div className="grain absolute inset-0" />

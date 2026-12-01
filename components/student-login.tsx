@@ -38,7 +38,7 @@ export function StudentLogin({ college, next }: { college: string; next?: string
 export function AppLogin({ app, college, next }: { app: AppKind; college: string; next?: string }) {
   const a = APP[app];
   return (
-    <div data-portal={app} className="min-h-dvh">
+    <div data-portal={app} data-density="compact" className="min-h-dvh">
       {/* Keeps the browser's install offer if it arrives before the page has finished loading */}
       <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_SCRIPT }} />
       <div className="relative isolate flex min-h-dvh justify-center overflow-clip bg-ink-950 sm:items-center sm:py-8">
@@ -59,7 +59,7 @@ export function AppLogin({ app, college, next }: { app: AppKind; college: string
           <div className="flex min-h-dvh flex-col sm:h-full sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain">
 
           {/* Top area: app identity */}
-          <div className="flex flex-1 flex-col px-6 pb-8 pt-[max(1rem,env(safe-area-inset-top))] [@media(max-height:720px)]:pb-5">
+          <div className="flex flex-1 flex-col px-6 pb-8 pt-[max(1rem,calc(env(safe-area-inset-top)/0.875))] [@media(max-height:720px)]:pb-5">
             <div className="pt-3">
               <InstallApp app={app} />
             </div>
@@ -84,7 +84,7 @@ export function AppLogin({ app, college, next }: { app: AppKind; college: string
           </div>
 
           {/* Bottom sheet: the form */}
-          <div className="relative shrink-0 rounded-t-[32px] bg-white px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 text-body shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.6)] animate-fade-up [animation-delay:60ms]">
+          <div className="relative shrink-0 rounded-t-[32px] bg-white px-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)/0.875))] pt-3 text-body shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.6)] animate-fade-up [animation-delay:60ms]">
             <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-line-strong [@media(max-height:720px)]:mb-3" aria-hidden />
             <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-900">Welcome back</h2>
             <p className="mb-5 mt-1 text-sm text-muted [@media(max-height:720px)]:mb-4">{a.intro}</p>
