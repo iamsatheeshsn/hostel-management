@@ -16,16 +16,19 @@ export function ComplaintForm({
   room,
   assets,
   disabled,
+  initialCategory = "",
 }: {
   categories: { value: string; label: string }[];
   room: { number: string; block: string } | null;
   assets: Asset[];
   disabled?: boolean;
+  /** Kind of problem picked on the complaints list, if any. */
+  initialCategory?: string;
 }) {
   const [state, action] = useActionState(raiseComplaintAction, null);
   const e = state?.errors ?? {};
   const v = (k: string, d = "") => state?.values?.[k] ?? d;
-  const [category, setCategory] = useState(v("category"));
+  const [category, setCategory] = useState(v("category", initialCategory));
   const [where, setWhere] = useState(v("where", room ? "room" : "common"));
   const [urgent, setUrgent] = useState(v("priority") === "urgent");
   const inRoom = where === "room" && !!room;

@@ -9,10 +9,11 @@ import { ComplaintForm } from "./complaint-form";
 
 export const metadata: Metadata = { title: "New complaint" };
 
-export default async function NewComplaint() {
+export default async function NewComplaint({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const session = await requireRole("student");
   const me = await myStudent(session.uid);
   if (!me) redirect("/login/student");
+  const sp = await searchParams;
   const [categories, assets] = await Promise.all([masterOptions("complaint_category"), me.room_id ? roomAssets(me.room_id) : Promise.resolve([])]);
 
   return (
@@ -24,6 +25,7 @@ export default async function NewComplaint() {
           room={me.room_id ? { number: me.room_number ?? "", block: me.block_name ?? "" } : null}
           assets={assets.map((a) => ({ id: a.id, label: `${a.type} · ${a.asset_no}`, category: a.category, broken: a.status === "damaged" || a.status === "repair" }))}
           disabled={me.status !== "active"}
+          initialCategory={categories.some((c) => c.value === sp.category) ? sp.category : ""}
         />
       </AppCard>
     </div>
