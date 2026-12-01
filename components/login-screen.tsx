@@ -12,7 +12,7 @@ export function LoginScreen({ role, college, next, captchaKey }: { role: Role; c
   // Students get the phone-app style screen of the installable student app
   if (role === "student") return <StudentLogin college={college} next={next} />;
   // Parents get the same phone-app style screen for the installable parent app
-  if (role === "parent") return <AppLogin app="parent" college={college} next={next} captchaKey={captchaKey} />;
+  if (role === "parent") return <AppLogin app="parent" college={college} next={next} />;
   const p = PORTALS[role];
   const Icon = PORTAL_ICONS[role];
   return (

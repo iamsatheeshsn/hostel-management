@@ -1,6 +1,6 @@
 /**
  * Google reCAPTCHA v2 ("I'm not a robot" checkbox) on the sign-in pages of every portal except the
- * student app. Switched on when both keys are set:
+ * student and parent apps. Switched on when both keys are set:
  *   RECAPTCHA_SITE_KEY   – public, shown in the page
  *   RECAPTCHA_SECRET_KEY – private, used here to check the answer with Google
  * Keys are created at https://www.google.com/recaptcha/admin (type: Challenge v2, checkbox).

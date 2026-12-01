@@ -35,7 +35,7 @@ export function StudentLogin({ college, next }: { college: string; next?: string
  * Sign-in screen of an installable app (the student app or the parent app). Built like a phone app:
  * a branded top area and a bottom sheet with the form. On a computer it is shown inside a phone-sized frame.
  */
-export function AppLogin({ app, college, next, captchaKey }: { app: AppKind; college: string; next?: string; captchaKey?: string | null }) {
+export function AppLogin({ app, college, next }: { app: AppKind; college: string; next?: string }) {
   const a = APP[app];
   return (
     <div data-portal={app} className="min-h-dvh">
@@ -89,7 +89,7 @@ export function AppLogin({ app, college, next, captchaKey }: { app: AppKind; col
             <h2 className="font-display text-2xl font-semibold tracking-tight text-ink-900">Welcome back</h2>
             <p className="mb-5 mt-1 text-sm text-muted [@media(max-height:720px)]:mb-4">{a.intro}</p>
 
-            <StudentLoginForm next={next} portal={app} captchaKey={captchaKey} placeholder={a.placeholder} />
+            <StudentLoginForm next={next} portal={app} placeholder={a.placeholder} />
 
             <p className="mt-5 text-center text-xs leading-relaxed text-muted">
               Forgot your password? Ask the hostel office to reset it.

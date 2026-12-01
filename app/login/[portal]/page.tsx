@@ -51,5 +51,5 @@ export default async function PortalLogin({
   if (session) redirect(HOME[session.role]);
   const [{ next }, settings] = await Promise.all([searchParams, getSettings()]);
   // The "I'm not a robot" check is on every portal's sign-in except the student app
-  return <LoginScreen role={role} college={settings.college_name || "College Hostel"} next={next} captchaKey={role === "student" ? null : captchaSiteKey()} />;
+  return <LoginScreen role={role} college={settings.college_name || "College Hostel"} next={next} captchaKey={role === "student" || role === "parent" ? null : captchaSiteKey()} />;
 }

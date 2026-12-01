@@ -6,13 +6,12 @@ import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, UserRound } from "lucide
 import { FormAlert, NativeErrorSlot } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { loginAction } from "./actions";
-import { Recaptcha } from "@/components/recaptcha";
 
 /**
  * Sign-in form styled like a phone app: big touch targets, 16px text (no zoom on iPhone), keyboard hints.
  * Used by the student app and the parent app (which also shows the "I'm not a robot" check).
  */
-export function StudentLoginForm({ next, portal = "student", captchaKey, placeholder = "College email or mobile" }: { next?: string; portal?: "student" | "parent"; captchaKey?: string | null; placeholder?: string }) {
+export function StudentLoginForm({ next, portal = "student", placeholder = "College email or mobile" }: { next?: string; portal?: "student" | "parent"; placeholder?: string }) {
   const [state, action] = useActionState(loginAction, null);
   const [show, setShow] = useState(false);
   // Kept in state so a failed sign-in doesn't empty the field
@@ -62,7 +61,6 @@ export function StudentLoginForm({ next, portal = "student", captchaKey, placeho
         </button>
       </AppField>
 
-      {captchaKey && <Recaptcha siteKey={captchaKey} resetKey={state} />}
       <SignInButton />
     </form>
   );

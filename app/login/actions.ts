@@ -27,8 +27,10 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
   const ua = (h.get("user-agent") ?? "").slice(0, 255);
 
-  // "I'm not a robot" check on every portal's sign-in except the student app (off until keys are set)
-  if (portal !== "student" && !(await verifyCaptcha(str(form, "g-recaptcha-response") || null, ip))) {
+  // The student and parent apps have no captcha; every other portal's sign-in has the
+  // "I'm not a robot" check (off until keys are set)
+  const appPortal = portal === "student" || portal === "parent";
+  if (!appPortal && !(await verifyCaptcha(str(form, "g-recaptcha-response") || null, ip))) {
     return { message: "Please tick “I'm not a robot” and try again." };
   }
 
@@ -44,8 +46,8 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
     "SELECT id, name, role, status, password_hash FROM users WHERE email = ? OR mobile = ? LIMIT 1",
     [identifier, identifier]
   );
-  // The student app has no captcha, so other accounts can't be tried there (not even their password)
-  const blocked = portal === "student" && !!user && user.role !== "student";
+  // The student and parent apps have no captcha, so other accounts can't be tried there (not even their password)
+  const blocked = appPortal && !!user && user.role !== portal;
   const passwordOk = !!user && !blocked && user.status === "active" && (await bcrypt.compare(password, user.password_hash));
   // Each portal has its own sign-in page: an account only signs in on its own portal.
   const wrongPortal = passwordOk && !!portal && user!.role !== portal;
