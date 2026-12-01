@@ -101,10 +101,9 @@
 }
 
 /* Compact layout for every portal except the student app (data-density="compact" on the portal frame
-   and its popups): everything is drawn at 87.5%, so text, cards, tables and spacing are smaller and more
-   fits on the screen. From tablet width up only: phones keep full size for readable text and tap
-   targets, and printing (reports, asset labels) is never scaled. */
-@media screen and (min-width: 768px) {
+   and its popups): everything is drawn at 87.5% on every screen size, so text, cards, tables and
+   spacing are smaller and more fits on the screen. Printing (reports, asset labels) is never scaled. */
+@media screen {
   [data-density="compact"] { zoom: 0.875; }
 }
 
