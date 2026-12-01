@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
-import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/misc";
-import { AlertsList } from "@/components/alerts-list";
+import { AlertsPage } from "@/components/alerts-page";
 
 export const metadata: Metadata = { title: "Alerts" };
 
-export default async function WardenAlerts({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function WardenAlerts({ searchParams }: { searchParams: Promise<{ type?: string; page?: string }> }) {
   const session = await requireRole("warden");
-  return (
-    <>
-      <PageHeader title="Alerts" description="Late returns and other messages for you." />
-      <Card className="overflow-hidden">
-        <AlertsList userId={session.uid} path="/warden/alerts" params={await searchParams} />
-      </Card>
-    </>
-  );
+  return <AlertsPage userId={session.uid} role="warden" path="/warden/alerts" params={await searchParams} />;
 }

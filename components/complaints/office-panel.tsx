@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Ban, CheckCircle2, Eye, Hammer, Send } from "lucide-react";
+import { Ban, CheckCircle2, CircleCheck, Eye, Hammer, Hourglass, Send } from "lucide-react";
 import type { ComplaintStatus } from "@/lib/complaints";
 import { complaintStatusAction, forwardComplaintAction, resolveComplaintAction } from "@/app/complaint-actions";
 import { Field, FormAlert, Select, Textarea } from "@/components/ui/form";
@@ -176,15 +176,28 @@ function Reject({ id }: { id: number }) {
 /** The next steps the office can take, with the most likely one highlighted. */
 export function OfficePanel({ id, status, techs, category, technicianId }: { id: number; status: ComplaintStatus; techs: Tech[]; category: string; technicianId: number | null }) {
   if (status === "resolved")
-    return <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Done. Waiting for the student to confirm; it closes by itself if they don&apos;t answer.</p>;
-  if (status === "closed" || status === "rejected" || status === "cancelled") return <p className="rounded-xl bg-canvas px-4 py-3 text-sm text-muted">This complaint is finished. Nothing more to do.</p>;
+    return (
+      <p className="flex items-start gap-2.5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-100">
+        <Hourglass className="mt-0.5 size-4 shrink-0" />
+        <span>Done. Waiting for the student to confirm; it closes by itself if they don&apos;t answer.</span>
+      </p>
+    );
+  if (status === "closed" || status === "rejected" || status === "cancelled")
+    return (
+      <p className="flex items-start gap-2.5 rounded-xl bg-canvas px-4 py-3 text-sm text-muted ring-1 ring-line/70">
+        <CircleCheck className="mt-0.5 size-4 shrink-0" />
+        <span>This complaint is finished. Nothing more to do.</span>
+      </p>
+    );
   return (
     <div className="space-y-2">
       {status === "submitted" && <Step to="in_review" id={id} label="Mark as seen" icon={Eye} primary notePlaceholder="e.g. Will send the electrician today" />}
       <Forward id={id} techs={techs} category={category} current={technicianId} primary={status === "in_review"} />
       {status === "assigned" && <Step to="in_progress" id={id} label="Work started" icon={Hammer} primary notePlaceholder="e.g. Electrician is checking the wiring" />}
       {status !== "submitted" && <Resolve id={id} primary={status === "in_progress"} />}
-      <Reject id={id} />
+      <div className="border-t border-line/80 pt-2">
+        <Reject id={id} />
+      </div>
     </div>
   );
 }

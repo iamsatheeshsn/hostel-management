@@ -64,8 +64,9 @@ export function CheckOutButton({ studentId, leaveId, name }: { studentId: number
   useClose(state?.ok, () => setOpen(false));
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <DoorOpen className="size-3.5" /> Check out
+      {/* Big on phones (used at the gate), compact from sm up */}
+      <Button size="lg" className="w-full sm:h-10 sm:w-auto sm:px-4 sm:text-sm" onClick={() => setOpen(true)}>
+        <DoorOpen className="size-4" /> Check out
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`${name} is leaving now`} description="The time is recorded and the parent is told.">
         <form action={action} className="space-y-4">
@@ -87,12 +88,13 @@ export function CheckOutButton({ studentId, leaveId, name }: { studentId: number
 export function CheckInButton({ studentId, name }: { studentId: number; name: string }) {
   const [state, action] = useActionState(checkInAction, null);
   return (
-    <form action={action} className="flex flex-col items-end gap-1">
+    <form action={action} className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
       <input type="hidden" name="student_id" value={studentId} />
-      <SubmitButton size="sm" variant="dark" pendingText="Saving…" aria-label={`Check in ${name}`}>
-        <Home className="size-3.5" /> Check in
+      {/* Big on phones (used at the gate), compact from sm up */}
+      <SubmitButton size="lg" variant="dark" className="w-full sm:h-10 sm:w-auto sm:px-4 sm:text-sm" pendingText="Saving…" aria-label={`Check in ${name}`}>
+        <Home className="size-4" /> Check in
       </SubmitButton>
-      <ResultText state={state} className="max-w-56 text-right" />
+      <ResultText state={state} className="sm:max-w-56 sm:text-right" />
     </form>
   );
 }

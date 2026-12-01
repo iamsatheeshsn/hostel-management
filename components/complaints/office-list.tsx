@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { CheckCircle2, Clock, Inbox, MessageSquareWarning, Search, Siren, Wrench } from "lucide-react";
+import { CheckCircle2, Clock, ImageIcon, Inbox, MapPin, MessageSquareWarning, Search, Siren, Wrench } from "lucide-react";
 import type { Session } from "@/lib/session";
 import { query, queryOne } from "@/lib/db";
 import { paginate } from "@/lib/paging";
 import { masterLabels, masterOptions } from "@/lib/masters";
-import { COMPLAINT_SELECT, COMPLAINT_STATUS, WARDEN_SCOPE, type ComplaintRow } from "@/lib/complaints";
+import { COMPLAINT_SELECT, COMPLAINT_STATUS, OPEN_STATUSES, WARDEN_SCOPE, type ComplaintRow } from "@/lib/complaints";
 import { cn } from "@/lib/utils";
 import { ago, categoryStyle } from "./meta";
+import { StepBar } from "./steps";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState, PageHeader, StatCard, Table, Td, Th } from "@/components/ui/misc";
+import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Pagination } from "@/components/ui/pagination";
 import { StudentPhoto } from "@/components/student-photo";
 import { LinkButton } from "@/components/ui/button";
@@ -82,6 +83,33 @@ export async function ComplaintList({ session, base, sp }: { session: Session; b
     Object.entries(o).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)));
     return `${base}?${p}`;
   };
+  const urgentOnly = sp.urgent === "1";
+
+  // The summary strip: each number opens its tab (urgent toggles the "Urgent only" filter)
+  const summary = [
+    { key: "new", label: "New", value: n("new"), sub: "Not looked at yet", icon: Inbox, cls: "bg-sky-50 text-sky-700 ring-sky-100", href: link({ tab: "new", page: undefined }), on: tab.key === "new" },
+    {
+      key: "active",
+      label: "In progress",
+      value: n("active"),
+      sub: oldest?.created_at ? `Oldest open: ${ago(oldest.created_at)}` : "Nothing open",
+      icon: Clock,
+      cls: "bg-amber-50 text-amber-700 ring-amber-100",
+      href: link({ tab: "active", page: undefined }),
+      on: tab.key === "active",
+    },
+    {
+      key: "urgent",
+      label: "Urgent & open",
+      value: n("urgent_open"),
+      sub: urgentOnly ? "Showing urgent only" : "Shown first in the list",
+      icon: Siren,
+      cls: "bg-rose-50 text-rose-600 ring-rose-100",
+      href: link({ urgent: urgentOnly ? undefined : "1", page: undefined }),
+      on: urgentOnly,
+    },
+    { key: "done", label: "Waiting for student", value: n("done"), sub: "Done, to be confirmed", icon: CheckCircle2, cls: "bg-emerald-50 text-emerald-700 ring-emerald-100", href: link({ tab: "done", page: undefined }), on: tab.key === "done" },
+  ];
 
   return (
     <>
@@ -97,12 +125,31 @@ export async function ComplaintList({ session, base, sp }: { session: Session; b
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="New" value={n("new")} sub="Not looked at yet" icon={<Inbox />} accent="sky" />
-        <StatCard label="In progress" value={n("active")} sub={oldest?.created_at ? `Oldest open: ${ago(oldest.created_at)}` : "Nothing open"} icon={<Clock />} accent="amber" />
-        <StatCard label="Urgent & open" value={n("urgent_open")} sub="Shown first in the list" icon={<Siren />} accent="rose" />
-        <StatCard label="Waiting for student" value={n("done")} sub="Done, to be confirmed" icon={<CheckCircle2 />} accent="emerald" />
-      </div>
+      {/* Summary strip */}
+      <Card className="mb-6 overflow-hidden">
+        <div className="grid grid-cols-2 gap-px bg-line/80 md:grid-cols-4">
+          {summary.map((s) => (
+            <Link
+              key={s.key}
+              href={s.href}
+              aria-current={s.on ? "true" : undefined}
+              className={cn("group relative flex min-w-0 items-center gap-3 px-4 py-3.5 transition", s.on ? "bg-brand-50/50" : "bg-white hover:bg-canvas/60")}
+            >
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1", s.cls)}>
+                <s.icon className="size-[18px]" />
+              </span>
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className={cn("num text-2xl font-semibold leading-none", s.key === "urgent" && s.value > 0 ? "text-rose-600" : "text-ink-900")}>{s.value}</span>
+                  <span className="text-[12.5px] font-semibold leading-tight text-body">{s.label}</span>
+                </span>
+                <span className="mt-1 block truncate text-[11.5px] text-muted">{s.sub}</span>
+              </span>
+              {s.on && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand-500" aria-hidden />}
+            </Link>
+          ))}
+        </div>
+      </Card>
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line p-4 2xl:flex-row 2xl:items-center 2xl:justify-between [&>form]:2xl:max-w-[60%]">
@@ -132,7 +179,7 @@ export async function ComplaintList({ session, base, sp }: { session: Session; b
                 className="h-10 w-full rounded-xl border border-line-strong bg-white pl-10 pr-3 text-sm placeholder:text-ink-300 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100"
               />
             </label>
-            <select name="category" defaultValue={sp.category ?? ""} aria-label="Category" className="h-10 min-w-36 rounded-xl border border-line-strong bg-white px-3 text-sm">
+            <select name="category" defaultValue={sp.category ?? ""} aria-label="Category" className="h-10 min-w-36 flex-1 rounded-xl border border-line-strong bg-white px-3 text-sm sm:flex-none">
               <option value="">All kinds</option>
               {categories.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -140,7 +187,7 @@ export async function ComplaintList({ session, base, sp }: { session: Session; b
                 </option>
               ))}
             </select>
-            <select name="block" defaultValue={sp.block ?? ""} aria-label="Block" className="h-10 min-w-36 rounded-xl border border-line-strong bg-white px-3 text-sm">
+            <select name="block" defaultValue={sp.block ?? ""} aria-label="Block" className="h-10 min-w-36 flex-1 rounded-xl border border-line-strong bg-white px-3 text-sm sm:flex-none">
               <option value="">All blocks</option>
               {blocks.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -162,73 +209,116 @@ export async function ComplaintList({ session, base, sp }: { session: Session; b
             description={tab.key === "new" ? "Students raise complaints from the student app. New ones show up here and you get an alert." : undefined}
           />
         ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Complaint</Th>
-                <Th>Student</Th>
-                <Th>Where</Th>
-                <Th>Technician</Th>
-                <Th>Status</Th>
-                <Th>Raised</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((c) => {
-                const st = COMPLAINT_STATUS[c.status];
-                const { icon: Icon, cls } = categoryStyle(c.category);
-                return (
-                  <tr key={c.id} className="transition hover:bg-canvas/60">
-                    <Td>
-                      <Link href={`${base}/${c.id}`} className="flex items-center gap-3">
-                        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", cls)}>
-                          <Icon className="size-[18px]" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1.5">
-                            <span className="max-w-[18rem] truncate font-semibold text-ink-900 hover:text-brand-700">{c.title}</span>
-                            {c.priority === "urgent" && <Badge tone="rose">Urgent</Badge>}
-                            {c.reopen_count > 0 && <Badge tone="amber">Reopened</Badge>}
-                          </span>
-                          <span className="block text-xs text-muted">
-                            <span className="font-mono">{c.ticket_no}</span> · {cats[c.category] ?? c.category}
-                            {c.photos > 0 ? ` · ${c.photos} photo${c.photos > 1 ? "s" : ""}` : ""}
-                          </span>
-                        </span>
-                      </Link>
-                    </Td>
-                    <Td>
-                      <span className="flex items-center gap-2.5">
-                        <StudentPhoto id={c.student_id} name={c.student} v={c.photo_v} size="sm" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-body">{c.student}</span>
-                          <span className="block text-xs text-muted">{c.reg_no}</span>
-                        </span>
-                      </span>
-                    </Td>
-                    <Td className="text-sm">
-                      {c.room_number ? (
-                        <>
-                          <span className="font-semibold text-body">Room {c.room_number}</span>
-                          <span className="block text-xs text-muted">{c.block_name}</span>
-                        </>
-                      ) : (
-                        <span className="text-muted">{c.location_note ?? "Common area"}</span>
-                      )}
-                    </Td>
-                    <Td className="text-sm text-muted">{c.technician ?? "—"}</Td>
-                    <Td>
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </Td>
-                    <Td className="whitespace-nowrap text-sm text-muted">{ago(c.created_at)} ago</Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
+          <ul className="divide-y divide-line">
+            {paged.rows.map((c) => (
+              <ComplaintItem key={c.id} c={c} href={`${base}/${c.id}`} cat={cats[c.category] ?? c.category} />
+            ))}
+          </ul>
         )}
         <Pagination {...paged} path={base} params={{ ...keep, tab: tab.key }} noun={["complaint", "complaints"]} />
       </Card>
     </>
+  );
+}
+
+/** One complaint in the inbox: what and where, who raised it, who is fixing it, and how far along it is. */
+function ComplaintItem({ c, href, cat }: { c: ComplaintRow & { photo_v: number | null; photos: number }; href: string; cat: string }) {
+  const st = COMPLAINT_STATUS[c.status];
+  const { icon: Icon, cls } = categoryStyle(c.category);
+  const open = OPEN_STATUSES.includes(c.status);
+  const urgentOpen = open && c.priority === "urgent";
+  const finished = c.status === "closed" || c.status === "rejected" || c.status === "cancelled";
+  const raised = ago(c.created_at);
+  const updated = ago(c.updated_at);
+  return (
+    <li className="relative">
+      {urgentOpen && <span className="absolute inset-y-0 left-0 w-1 bg-rose-500" aria-hidden />}
+      <Link
+        href={href}
+        className={cn(
+          "group grid items-center gap-x-6 gap-y-3 px-4 py-4 transition hover:bg-canvas/50 sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_12rem]",
+          finished && "bg-stone-50/40"
+        )}
+      >
+        {/* What */}
+        <div className="flex min-w-0 items-start gap-3 sm:col-start-1 sm:row-start-1">
+          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", finished ? "bg-stone-100 text-stone-500" : cls)}>
+            <Icon className="size-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className={cn("break-words font-semibold leading-snug group-hover:text-brand-700", finished ? "text-body" : "text-ink-900")}>{c.title}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+              <span className="font-mono font-semibold text-body/80">{c.ticket_no}</span>
+              <span aria-hidden>·</span>
+              <span>{cat}</span>
+              {c.photos > 0 && (
+                <span className="inline-flex items-center gap-0.5">
+                  <span aria-hidden>·</span>
+                  <ImageIcon className="size-3" /> {c.photos}
+                  <span className="sr-only"> photo{c.photos > 1 ? "s" : ""}</span>
+                </span>
+              )}
+            </p>
+            {(c.priority === "urgent" || c.reopen_count > 0) && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {c.priority === "urgent" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-600 ring-1 ring-rose-100">
+                    <Siren className="size-3" /> Urgent
+                  </span>
+                )}
+                {c.reopen_count > 0 && (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-100">Reopened{c.reopen_count > 1 ? ` ${c.reopen_count}×` : ""}</span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Who and where */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pl-[3.25rem] sm:col-start-1 sm:row-start-2 lg:col-start-2 lg:row-start-1 lg:pl-0">
+          <span className="flex min-w-0 max-w-full items-center gap-2.5">
+            <StudentPhoto id={c.student_id} name={c.student} v={c.photo_v} size="sm" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-body">{c.student}</span>
+              <span className="block truncate text-xs text-muted">{c.reg_no}</span>
+            </span>
+          </span>
+          <span className="flex min-w-0 max-w-full flex-col gap-0.5 text-xs">
+            <span className="flex min-w-0 items-center gap-1.5 text-body">
+              <MapPin className="size-3.5 shrink-0 text-muted" />
+              <span className="truncate">
+                {c.room_number ? (
+                  <>
+                    <span className="font-semibold">Room {c.room_number}</span>
+                    {c.block_name ? ` · ${c.block_name}` : ""}
+                  </>
+                ) : (
+                  (c.location_note ?? "Common area")
+                )}
+              </span>
+            </span>
+            <span className={cn("flex min-w-0 items-center gap-1.5", c.technician ? "text-body" : "text-muted")}>
+              <Wrench className={cn("size-3.5 shrink-0", c.technician ? "text-amber-600" : "text-ink-300")} />
+              <span className="truncate">{c.technician ?? "No technician yet"}</span>
+            </span>
+          </span>
+        </div>
+
+        {/* Status and progress */}
+        <div className="min-w-0 pl-[3.25rem] sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:pl-0 lg:col-start-3 lg:row-span-1">
+          <Badge tone={st.tone} dot className="max-w-full">
+            <span className="min-w-0 truncate">{st.label}</span>
+          </Badge>
+          <StepBar status={c.status} className="mt-2.5" />
+          <p className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted">
+            <Clock className="size-3 shrink-0" />
+            <span className="truncate">
+              {raised === "just now" ? "Raised just now" : `Raised ${raised} ago`}
+              {updated !== raised && <> · updated {updated === "just now" ? "just now" : `${updated} ago`}</>}
+            </span>
+          </p>
+        </div>
+      </Link>
+    </li>
   );
 }

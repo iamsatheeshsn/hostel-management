@@ -19,7 +19,7 @@ export default async function WardenMovement({ searchParams }: { searchParams: P
         description="Record when students actually leave and come back. Parents get a message each time."
         actions={canGate && <UnplannedExit search={searchResidentsAction} />}
       />
-      <MovementBoard blockIds={blockIds} path="/warden/movement" params={await searchParams} />
+      <MovementBoard blockIds={blockIds} path="/warden/movement" params={await searchParams} summary />
     </>
   );
 }
