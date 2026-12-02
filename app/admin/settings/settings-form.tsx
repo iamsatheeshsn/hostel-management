@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { BellRing, Building2, Clock, UtensilsCrossed } from "lucide-react";
+import { BellRing, Building2, Clock, MessageSquareWarning, QrCode, UtensilsCrossed } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Field, FormAlert, Input, Select } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -46,6 +46,17 @@ export function SettingsForm({ settings, meals }: { settings: Record<string, str
             </Field>
           </div>
         ))}
+      </Section>
+
+      <Section icon={<QrCode className="size-5" />} title="Meal QR code" description="The student's meal QR changes on its own every few seconds, so a screenshot or a forwarded photo stops working.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="New code every (seconds)" htmlFor="qr_slot_seconds" error={e.qr_slot_seconds} hint="10 to 60. Shorter means a screenshot becomes useless sooner.">
+            <Input id="qr_slot_seconds" name="qr_slot_seconds" type="number" min={10} max={60} defaultValue={settings.qr_slot_seconds || "10"} invalid={!!e.qr_slot_seconds} />
+          </Field>
+          <Field label="Clock tolerance (codes either side)" htmlFor="qr_skew_slots" error={e.qr_skew_slots} hint="1 to 3 earlier or later codes. Higher helps phones with a slightly wrong clock, but an old code works a little longer.">
+            <Input id="qr_skew_slots" name="qr_skew_slots" type="number" min={1} max={3} defaultValue={settings.qr_skew_slots || "2"} invalid={!!e.qr_skew_slots} />
+          </Field>
+        </div>
       </Section>
 
       <Section icon={<Clock className="size-5" />} title="Night headcount" description="Wardens mark tomorrow's meals during the night round. After the cut-off only admins can change them.">
@@ -97,6 +108,12 @@ export function SettingsForm({ settings, meals }: { settings: Record<string, str
             </label>
           ))}
         </div>
+      </Section>
+
+      <Section icon={<MessageSquareWarning className="size-5" />} title="Complaints" description="When staff mark a complaint resolved, the student is asked to confirm the fix.">
+        <Field label="Close resolved complaints automatically after (days)" htmlFor="complaint_autoclose_days" error={e.complaint_autoclose_days} hint="1 to 30. If the student neither confirms nor reopens it in this time, the complaint is closed.">
+          <Input id="complaint_autoclose_days" name="complaint_autoclose_days" type="number" min={1} max={30} defaultValue={settings.complaint_autoclose_days || "3"} className="w-40" invalid={!!e.complaint_autoclose_days} />
+        </Field>
       </Section>
 
       <div className="sticky bottom-4 z-10 flex justify-end rounded-2xl border border-line bg-white/90 p-3 shadow-pop backdrop-blur">

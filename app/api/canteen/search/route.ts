@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (q.length < 2) return NextResponse.json([]);
   const like = `%${q}%`;
   const rows = await query(
-    `SELECT s.id, s.full_name, s.reg_no, s.food_preference, r.room_number, b.code AS block_code,
+    `SELECT s.id, s.full_name, s.reg_no, s.food_preference, NULLIF(TRIM(s.allergies), '') AS allergies, r.room_number, b.code AS block_code,
             IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v
        FROM students s
        LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.end_date IS NULL

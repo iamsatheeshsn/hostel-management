@@ -69,8 +69,8 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
     setLog((l) => [{ id: Date.now(), at: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), result: r }, ...l].slice(0, 12));
     if (hideTimer.current) clearTimeout(hideTimer.current);
     pausedRef.current = true;
-    // Successful scans clear themselves so the queue keeps moving; problems wait for a tap.
-    if (r.status === "served") {
+    // Successful scans clear themselves so the queue keeps moving; problems and allergy warnings wait for a tap.
+    if (r.status === "served" && !r.student.allergies) {
       hideTimer.current = setTimeout(() => {
         setResult(null);
         pausedRef.current = false;
@@ -274,6 +274,11 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
                     <p className="text-xs text-muted">
                       {s.reg_no} · {s.room_number ? `Room ${s.room_number}` : "No room"}
                     </p>
+                    {s.allergies && (
+                      <p className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-100">
+                        <AlertTriangle className="size-3 shrink-0" /> <span className="truncate">Allergies: {s.allergies}</span>
+                      </p>
+                    )}
                   </div>
                   <button onClick={() => submit({ studentId: s.id })} disabled={busy || !meal} className="h-10 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white disabled:opacity-40">
                     Serve
@@ -309,6 +314,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
                     </span>
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-body">{name}</span>
+                  {st?.allergies && <span title={`Allergies: ${st.allergies}`} className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700 ring-1 ring-rose-100">Allergy</span>}
                   <span className="text-xs text-muted">{l.at}</span>
                 </li>
               );
@@ -324,6 +330,8 @@ const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["
 
 function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResult; onDismiss: () => void; onExtra: (id: number) => void; busy: boolean }) {
   const s = "student" in result ? result.student : undefined;
+  // Not shown on rejected scans: no food goes out, and the reason must stay the focus
+  const allergies = result.status !== "rejected" ? s?.allergies : null;
   const tone =
     result.status === "served"
       ? result.servingNo > 1
@@ -381,8 +389,19 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
           </p>
         </div>
       )}
+      {allergies && (
+        <div role="alert" className="mt-4 flex w-full max-w-sm items-start gap-3 rounded-2xl bg-white px-4 py-3 text-left text-rose-700 shadow-lg ring-2 ring-rose-300">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-rose-600 text-white">
+            <AlertTriangle className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-rose-500">Allergy warning</p>
+            <p className="break-words text-base font-bold leading-snug text-rose-800">Allergies: {allergies}</p>
+          </div>
+        </div>
+      )}
       <p className="mt-3 max-w-sm text-sm font-medium opacity-95">{detail}</p>
-      {result.status !== "served" && (
+      {(result.status !== "served" || allergies) && (
         <div className="mt-4 flex gap-2">
           {result.status === "not_booked" && s && (
             <button onClick={() => onExtra(s.id)} disabled={busy} className="h-11 rounded-xl bg-white px-5 text-sm font-bold text-ink-900">

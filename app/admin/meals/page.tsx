@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CalendarDays, CheckCircle2, ChefHat, ChevronLeft, ChevronRight, Clock, Drumstick, History, Leaf, Lock, MoonStar, Repeat, UserPlus, UserX } from "lucide-react";
 import { query } from "@/lib/db";
 import { addDays, currentMeal, formatTime, getMeals, hhmm, localDate, mealEnded, nextMeal, roundInfo } from "@/lib/meals";
-import { mealStats } from "@/lib/serving";
+import { bookedAllergies, mealStats } from "@/lib/serving";
 import { menuFor } from "@/lib/waste";
 import { cn, formatDate, pct } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Avatar, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/m
 import { Badge } from "@/components/ui/badge";
 import { MEAL_COLORS } from "@/components/meal-stats";
 import { MEAL_ICON } from "@/components/student/ui";
+import { KitchenAllergies } from "@/components/kitchen-summary";
 import { buttonClass, LinkButton } from "@/components/ui/button";
 import { paginateArray } from "@/lib/paging";
 import { Pagination } from "@/components/ui/pagination";
@@ -37,7 +38,7 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
   const info = await roundInfo();
   const ended = mealEnded(meal, date);
 
-  const [stats, tomorrowStats, rounds, menu, missed, extras, absent] = await Promise.all([
+  const [stats, tomorrowStats, rounds, menu, missed, extras, absent, allergies] = await Promise.all([
     mealStats(date),
     date === today ? mealStats(info.mealDate) : Promise.resolve(null),
     date === today
@@ -71,6 +72,7 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
         WHERE rp.round_date = ? AND rp.status = 'absent' ORDER BY r.room_number`,
       [date]
     ),
+    bookedAllergies(date),
   ]);
   const isToday = date === today;
   const cur = isToday ? currentMeal(meals) : null;
@@ -283,6 +285,14 @@ export default async function MealsReport({ searchParams }: { searchParams: Prom
           })}
         </div>
       </section>
+
+      {/* Students booked on the day who have allergies (hidden when none) */}
+      <KitchenAllergies
+        rows={allergies}
+        focus={focus?.code}
+        title={isToday ? "booked today" : `booked on ${formatDate(date, { day: "numeric", month: "short" })}`}
+        className="mt-6"
+      />
 
       {/* Tomorrow's headcount */}
       {tomorrowStats && (

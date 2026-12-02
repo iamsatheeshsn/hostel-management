@@ -11,7 +11,7 @@ import { createStaffAction, resetPasswordAction, type PasswordState } from "./ac
 import { PORTAL_LABEL, PORTALS } from "@/lib/rbac-catalog";
 import type { RoleInfo } from "./role-ui";
 
-function PasswordReveal({ state }: { state: PasswordState }) {
+export function PasswordReveal({ state }: { state: PasswordState }) {
   const [copied, setCopied] = useState(false);
   if (!state?.password) return null;
   return (

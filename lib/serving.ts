@@ -4,7 +4,8 @@ import { getSettings } from "./settings";
 import { parseToken } from "./qr-token";
 import { verifyToken } from "./qr";
 
-export type ScanStudent = { id: number; full_name: string; reg_no: string; food_preference: string; room_number: string | null; block_code: string | null; photo_v: number | null };
+/** allergies: the free-text note from the student's profile, null when there is none (shown to the counter as a warning). */
+export type ScanStudent = { id: number; full_name: string; reg_no: string; food_preference: string; room_number: string | null; block_code: string | null; photo_v: number | null; allergies: string | null };
 
 export type ScanResult =
   | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string; /** 1 = the meal, 2+ = repeat servings */ servingNo: number }
@@ -15,7 +16,7 @@ export type ScanResult =
 
 async function loadStudent(id: number) {
   return queryOne<ScanStudent & { status: string; mobile: string; email: string; qr_salt: string }>(
-    `SELECT s.id, s.full_name, s.reg_no, s.food_preference, s.status, s.mobile, s.email, s.qr_salt, r.room_number, b.code AS block_code,
+    `SELECT s.id, s.full_name, s.reg_no, s.food_preference, s.status, s.mobile, s.email, s.qr_salt, s.allergies, r.room_number, b.code AS block_code,
             IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v
        FROM students s
        LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.end_date IS NULL
@@ -26,7 +27,10 @@ async function loadStudent(id: number) {
   );
 }
 
-const pick = (s: ScanStudent): ScanStudent => ({ id: s.id, full_name: s.full_name, reg_no: s.reg_no, food_preference: s.food_preference, room_number: s.room_number, block_code: s.block_code, photo_v: s.photo_v });
+const pick = (s: ScanStudent): ScanStudent => ({
+  id: s.id, full_name: s.full_name, reg_no: s.reg_no, food_preference: s.food_preference, room_number: s.room_number, block_code: s.block_code, photo_v: s.photo_v,
+  allergies: s.allergies?.trim() || null,
+});
 
 /** Resolve which meal is being served: the one chosen at the counter, else the one in its time window. */
 export async function resolveMeal(code?: string | null): Promise<MealType | null> {
@@ -156,4 +160,34 @@ export async function mealStats(date: string): Promise<MealStat[]> {
       ended,
     };
   });
+}
+
+/** A student booked for a meal on the date who has an allergy / diet note, with the meals they are booked for (in meal order). */
+export type AllergyRow = { id: number; full_name: string; room_number: string | null; block_code: string | null; allergies: string; meals: string[] };
+
+/** Students booked for any meal on a date who have allergies on file, so the kitchen can plan around them. */
+export async function bookedAllergies(date: string): Promise<AllergyRow[]> {
+  const [meals, rows] = await Promise.all([
+    getMeals(),
+    query<{ id: number; full_name: string; room_number: string | null; block_code: string | null; allergies: string; meal_code: string }>(
+      `SELECT s.id, s.full_name, r.room_number, b.code AS block_code, s.allergies, ma.meal_code
+         FROM meal_availability ma JOIN students s ON s.id = ma.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.end_date IS NULL
+         LEFT JOIN rooms r ON r.id = ra.room_id LEFT JOIN blocks b ON b.id = r.block_id
+        WHERE ma.meal_date = ? AND ma.available = 1 AND s.status IN ('active','on_leave')
+          AND s.allergies IS NOT NULL AND TRIM(s.allergies) <> ''
+        ORDER BY s.full_name, s.id`,
+      [date]
+    ),
+  ]);
+  const order = new Map<string, number>(meals.map((m, i) => [m.code, i]));
+  const byId = new Map<number, AllergyRow>();
+  for (const r of rows) {
+    const row = byId.get(r.id) ?? { id: r.id, full_name: r.full_name, room_number: r.room_number, block_code: r.block_code, allergies: r.allergies.trim(), meals: [] };
+    if (!row.meals.includes(r.meal_code)) row.meals.push(r.meal_code);
+    byId.set(r.id, row);
+  }
+  const list = [...byId.values()];
+  for (const r of list) r.meals.sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99));
+  return list;
 }

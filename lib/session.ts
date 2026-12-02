@@ -2,7 +2,18 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export type Role = "admin" | "warden" | "canteen" | "staff" | "asset" | "student" | "parent";
-export type Session = { uid: number; role: Role; name: string; /** When the token runs out (seconds) */ exp?: number };
+export type Session = {
+  uid: number;
+  role: Role;
+  name: string;
+  /** When the token runs out (seconds) */
+  exp?: number;
+  /** Signed in with a temporary password: must choose their own before using the portal */
+  mustChange?: boolean;
+};
+
+/** The screen where someone signed in with a temporary password chooses their own. */
+export const FIRST_PASSWORD_PATH = "/welcome/password";
 
 export const SESSION_COOKIE = "hms_session";
 /**
@@ -34,7 +45,7 @@ function key() {
 }
 
 export async function signSession(s: Session): Promise<string> {
-  return new SignJWT({ role: s.role, name: s.name })
+  return new SignJWT({ role: s.role, name: s.name, ...(s.mustChange ? { mc: true } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(s.uid))
     .setIssuedAt()
@@ -46,7 +57,7 @@ export async function verifySession(token: string | undefined): Promise<Session 
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return { uid: Number(payload.sub), role: payload.role as Role, name: String(payload.name ?? ""), exp: payload.exp };
+    return { uid: Number(payload.sub), role: payload.role as Role, name: String(payload.name ?? ""), exp: payload.exp, mustChange: payload.mc === true };
   } catch {
     return null;
   }

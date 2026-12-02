@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HOME, loginPath, needsRenewal, SESSION_COOKIE, sessionCookie, signSession, verifySession, type Role } from "@/lib/session";
+import { FIRST_PASSWORD_PATH, HOME, loginPath, needsRenewal, SESSION_COOKIE, sessionCookie, signSession, verifySession, type Role } from "@/lib/session";
 
 const PREFIX: Record<string, Role> = {
   "/admin": "admin",
@@ -30,6 +30,15 @@ export async function middleware(req: NextRequest) {
     return res;
   };
 
+  // Signed in with a temporary password: choose your own first, before any portal or app screen
+  const onFirstPassword = pathname === FIRST_PASSWORD_PATH;
+  if (session.mustChange && !onFirstPassword) {
+    const url = new URL(FIRST_PASSWORD_PATH, req.url);
+    if (prefix && pathname !== prefix) url.searchParams.set("next", pathname);
+    return finish(NextResponse.redirect(url));
+  }
+  if (onFirstPassword) return finish(NextResponse.next());
+
   // Admins may also open canteen screens (inventory, waste) and the Asset Desk
   const adminElsewhere = session.role === "admin" && (prefix === "/canteen" || prefix === "/asset");
   if (prefix && PREFIX[prefix] !== session.role && !adminElsewhere) {
@@ -40,5 +49,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/admin/:path*", "/warden/:path*", "/canteen/:path*", "/staff/:path*", "/asset/:path*", "/student/:path*", "/parent/:path*", "/account/:path*"],
+  matcher: ["/", "/admin/:path*", "/warden/:path*", "/canteen/:path*", "/staff/:path*", "/asset/:path*", "/student/:path*", "/parent/:path*", "/account/:path*", "/welcome/:path*"],
 };

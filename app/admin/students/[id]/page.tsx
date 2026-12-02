@@ -9,6 +9,8 @@ import {
   DoorOpen,
   Droplet,
   Fan,
+  GraduationCap,
+  HeartHandshake,
   History,
   Mail,
   MessageCircle,
@@ -37,6 +39,7 @@ import { LEAVE_SELECT, fmtDT, type LeaveRow } from "@/lib/leave";
 import { LeaveBadge } from "@/components/leave-ui";
 import { StudentPhoto } from "@/components/student-photo";
 import { UserPhotoButton } from "@/components/photo-forms";
+import { AppLoginResetButton } from "./app-login-reset";
 import { perms, requirePage } from "@/lib/rbac";
 import { DetailRows, HeroChip, ParentCards, ProfileFacts, QuickLink, ordinalYear, stayLength, type ProfileFact } from "@/components/student/profile-ui";
 
@@ -63,6 +66,8 @@ type Student = {
   left_on: string | null;
   exit_reason: string | null;
   last_login_at: string | null;
+  user_id: number;
+  must_change: number;
   device_id: string | null;
   device_bound_at: string | null;
   photo_v: number | null;
@@ -81,7 +86,7 @@ export default async function StudentProfile({
   const { id } = await params;
   const sp = await searchParams;
   const s = await queryOne<Student>(
-    `SELECT s.*, u.last_login_at, IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
+    `SELECT s.*, u.last_login_at, u.must_change_password AS must_change, IF(s.photo_path IS NULL, NULL, UNIX_TIMESTAMP(s.updated_at)) AS photo_v FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
     [Number(id)]
   );
   if (!s) notFound();
@@ -102,8 +107,8 @@ export default async function StudentProfile({
         WHERE ra.student_id = ? ORDER BY ra.start_date DESC, ra.id DESC`,
       [s.id]
     ),
-    query<{ name: string; relation: string; mobile: string; whatsapp: string | null; email: string | null; is_primary: number; siblings: number; photo_v: number | null; user_id: number | null }>(
-      `SELECT p.name, p.relation, p.mobile, p.whatsapp, p.email, sp.is_primary, IF(pu.photo_path IS NULL, NULL, UNIX_TIMESTAMP(pu.photo_updated_at)) AS photo_v, p.user_id,
+    query<{ name: string; relation: string; mobile: string; whatsapp: string | null; email: string | null; is_primary: number; siblings: number; photo_v: number | null; user_id: number | null; last_login_at: string | null; must_change: number | null }>(
+      `SELECT p.name, p.relation, p.mobile, p.whatsapp, p.email, sp.is_primary, IF(pu.photo_path IS NULL, NULL, UNIX_TIMESTAMP(pu.photo_updated_at)) AS photo_v, p.user_id, pu.last_login_at, pu.must_change_password AS must_change,
               (SELECT COUNT(*) - 1 FROM student_parents x WHERE x.parent_id = p.id) AS siblings
          FROM parents p JOIN student_parents sp ON sp.parent_id = p.id LEFT JOIN users pu ON pu.id = p.user_id WHERE sp.student_id = ? ORDER BY sp.is_primary DESC`,
       [s.id]
@@ -415,30 +420,53 @@ export default async function StudentProfile({
           {/* Parents */}
           <ParentCards parents={parents} action={(p) => (p.user_id && may.edit ? <UserPhotoButton userId={p.user_id} name={p.name} v={p.photo_v} /> : null)} />
 
-          {/* Meal QR phone */}
+          {/* App sign-in: student and parent logins, and the meal QR phone */}
           <Card className="overflow-hidden">
-            <div className="flex items-center gap-3.5 p-5">
-              <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl", s.device_id ? "bg-brand-50 text-brand-600 ring-1 ring-brand-100" : "bg-canvas text-ink-400 ring-1 ring-line")}>
-                <Smartphone className="size-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-body">Meal QR phone</p>
-                <p className="text-xs text-muted">{s.device_id ? `Linked on ${formatDate(s.device_bound_at)}` : "Links to the first phone the student signs in on"}</p>
+            <CardHeader title="App sign-in" description="Logins for the Student App and the Parent App" />
+            <div className="divide-y divide-line">
+              {[
+                { userId: s.user_id, who: s.full_name, label: "Student App", app: "student" as const, last: s.last_login_at, mustChange: Number(s.must_change) === 1 },
+                ...parents
+                  .filter((p) => p.user_id)
+                  .map((p) => ({ userId: p.user_id!, who: p.name, label: `Parent App · ${p.relation}`, app: "parent" as const, last: p.last_login_at, mustChange: Number(p.must_change) === 1 })),
+              ].map((l) => (
+                <div key={l.userId} className="flex items-center gap-3.5 px-5 py-3.5">
+                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl ring-1", l.app === "student" ? "bg-brand-50 text-brand-600 ring-brand-100" : "bg-saffron-50 text-saffron-700 ring-saffron-100")}>
+                    {l.app === "student" ? <GraduationCap className="size-5" /> : <HeartHandshake className="size-5" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold capitalize text-body">{l.label}</p>
+                    <p className="truncate text-xs text-muted">
+                      {l.who} · {l.last ? `last signed in ${formatDate(l.last, { day: "numeric", month: "short" })}` : "never signed in"}
+                    </p>
+                    {l.mustChange && <p className="mt-0.5 text-[11px] font-semibold text-saffron-700">Temporary password: chooses their own at next sign-in</p>}
+                  </div>
+                  {may.edit && <AppLoginResetButton studentId={s.id} userId={l.userId} name={l.who} app={l.app} />}
+                </div>
+              ))}
+              <div className="flex items-center gap-3.5 px-5 py-3.5">
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl", s.device_id ? "bg-brand-50 text-brand-600 ring-1 ring-brand-100" : "bg-canvas text-ink-400 ring-1 ring-line")}>
+                  <Smartphone className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-body">Meal QR phone</p>
+                  <p className="text-xs text-muted">{s.device_id ? `Linked on ${formatDate(s.device_bound_at)}` : "Links to the first phone the student signs in on"}</p>
+                </div>
+                {s.device_id && may.edit && (
+                  <ConfirmButton
+                    action={resetDeviceAction}
+                    fields={{ student_id: s.id }}
+                    tone="warning"
+                    title="Unlink this phone?"
+                    message={`${s.full_name}'s current meal QR stops working. The next phone they sign in on becomes their QR phone.`}
+                    confirmLabel="Unlink phone"
+                    className="rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50"
+                    label="Unlink phone and issue a new QR code"
+                  >
+                    Reset
+                  </ConfirmButton>
+                )}
               </div>
-              {s.device_id && may.edit && (
-                <ConfirmButton
-                  action={resetDeviceAction}
-                  fields={{ student_id: s.id }}
-                  tone="warning"
-                  title="Unlink this phone?"
-                  message={`${s.full_name}'s current meal QR stops working. The next phone they sign in on becomes their QR phone.`}
-                  confirmLabel="Unlink phone"
-                  className="rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50"
-                  label="Unlink phone and issue a new QR code"
-                >
-                  Reset
-                </ConfirmButton>
-              )}
             </div>
           </Card>
 

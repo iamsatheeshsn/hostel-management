@@ -35,7 +35,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 
 | Area | Features |
 |---|---|
-| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; **you stay signed in until you press Sign out** (the session is renewed while the app is used; a deactivated account is signed out at its next page), lockout after 5 failed attempts, a Google reCAPTCHA "I'm not a robot" check on every sign-in page except the student and parent apps (only student / parent accounts can sign in there; on when `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set), change password |
+| Login | A separate themed sign-in page per portal (`/login/admin`, `/login/warden`, `/login/canteen`, `/login/staff`, `/login/asset`, `/login/student`, `/login/parent`) plus a portal chooser at `/login`; an account can only sign in on its own portal's page (others are pointed to the right one); signing out returns to that portal's page; **you stay signed in until you press Sign out** (the session is renewed while the app is used; a deactivated account is signed out at its next page), lockout after 5 failed attempts, a Google reCAPTCHA "I'm not a robot" check on every sign-in page except the student and parent apps (only student / parent accounts can sign in there; on when `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set), change password; the office resets student and parent app passwords on the student's page (App sign-in card), and anyone signing in with a temporary password must choose their own first (`/welcome/password`) |
 | Admin dashboard | Residents, occupied / vacant beds, unavailable rooms, occupancy per block, students waiting for a room, recent room activity |
 | Hostel setup | Blocks (boys / girls / mixed) with floors, warden assignment, bulk room creation, add floors |
 | Rooms & allocation | Colour-coded room board per block and floor, room page with beds, allocate a waiting student to a free bed, release a bed, change capacity (1–3), type and status |
@@ -64,7 +64,7 @@ Open `/login` and pick a portal, or go straight to `/login/admin` and sign in wi
 | Themes | Every portal has its own colour theme, used on its sign-in page and throughout the portal: Admin emerald & gold, Warden midnight indigo & amber, Canteen espresso, tomato & turmeric, Hostel staff ocean teal & coral, Asset Desk slate & copper, Student aurora violet & lime, Parent dawn blue & rose |
 | Paging | Every growing list is split into pages with "Showing 16–30 of 135", numbered page links (Previous / Page x of y on phones), and keeps the current search, tab and filters: students, activity log, leave (to decide, upcoming, history), message log, WhatsApp to send, alerts, staff, meal details, stock, items, suppliers, purchases, item stock history, gate lists (leaving / outside now), and student and parent leave history |
 | Delete confirmation | Every delete or remove button asks for confirmation in a popup first: purchases, master values and lists, purchase / issue / waste lines, attached bills, dismissing a WhatsApp message, cancelling a leave request, unlinking a QR phone, deactivating a user |
-| Activity log | Every change with who, when and what, filterable by type and person, with links to the record |
+| Activity log | Every change with who, when and what, filterable by type, person and date range, with links to the record; a Sign-ins tab lists every sign-in attempt with IP, device and result |
 | Backups | Automatic nightly backup (database + uploaded files) after 2 AM, "Back up now" button, newest 14 kept, database file download, restore steps |
 | Rules enforced | Stock can't go below zero (issues and adjustments are checked inside a locked transaction), wasted can't exceed prepared, bills are checked by file content and served only to canteen / admin, one serve per student per meal, QR valid only for ~30–60 s and only from the linked phone, max 3 per room, one active bed per student, block gender matches student, rooms under maintenance can't be allocated, capacity can't drop below occupied beds, every change audit-logged |
 
@@ -241,7 +241,7 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 
 ### 15. Audit & Security
 - Audit log of all create / update / delete actions (old and new values)
-- Login history
+- Login history (Sign-ins tab on the Activity log)
 - Daily backup of the MySQL database and `storage/uploads/`
 - Role-restricted data access; soft delete only
 

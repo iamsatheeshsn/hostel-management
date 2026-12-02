@@ -33,6 +33,13 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
   if (!["off", "click_to_chat", "api"].includes(waMode)) errors.whatsapp_mode = "Choose a WhatsApp mode.";
   if (!["instant", "digest", "off"].includes(missedMode)) errors.notify_missed_meal = "Choose when to send missed-meal alerts.";
   if (!Number.isInteger(grace) || grace < 0 || grace > 720) errors.leave_grace_minutes = "Between 0 and 720 minutes.";
+  const qrSlot = Number(str(form, "qr_slot_seconds"));
+  const qrSkew = Number(str(form, "qr_skew_slots"));
+  const autoClose = Number(str(form, "complaint_autoclose_days"));
+  if (!Number.isInteger(qrSlot) || qrSlot < 10 || qrSlot > 60) errors.qr_slot_seconds = "Between 10 and 60 seconds.";
+  // 1–3: the scanner reads 0 as "not set" and falls back to 2, so 0 would not mean "no tolerance"
+  if (!Number.isInteger(qrSkew) || qrSkew < 1 || qrSkew > 3) errors.qr_skew_slots = "Between 1 and 3 codes.";
+  if (!Number.isInteger(autoClose) || autoClose < 1 || autoClose > 30) errors.complaint_autoclose_days = "Between 1 and 30 days.";
   if (Object.keys(errors).length) return { message: "Please fix the highlighted fields.", errors };
 
   await transaction(async (conn) => {
@@ -43,11 +50,14 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
     await set("whatsapp_mode", waMode);
     await set("notify_missed_meal", missedMode);
     await set("leave_grace_minutes", String(grace));
+    await set("qr_slot_seconds", String(qrSlot));
+    await set("qr_skew_slots", String(qrSkew));
+    await set("complaint_autoclose_days", String(autoClose));
     for (const k of ["notify_leave", "notify_movement", "notify_absent_parent", "notify_overdue"]) await set(k, form.get(k) === "on" ? "1" : "0");
     const template = str(form, "whatsapp_template");
     if (/^[a-z0-9_]{1,60}$/.test(template)) await set("whatsapp_template", template);
     for (const t of times) await execute("UPDATE meal_types SET start_time = ?, end_time = ? WHERE code = ?", [t.start, t.end, t.code], conn);
-    await audit(session.uid, "update", "settings", null, { college, cutoff, premark, times }, conn);
+    await audit(session.uid, "update", "settings", null, { college, cutoff, premark, times, qr_slot_seconds: qrSlot, qr_skew_slots: qrSkew, complaint_autoclose_days: autoClose }, conn);
   });
   revalidatePath("/", "layout");
   return { ok: true, message: "Settings saved." };

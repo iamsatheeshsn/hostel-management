@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { execute, queryOne } from "@/lib/db";
-import { HOME, loginPath, ROLES, SESSION_COOKIE, sessionCookie, signSession, type Role } from "@/lib/session";
+import { FIRST_PASSWORD_PATH, HOME, loginPath, ROLES, SESSION_COOKIE, sessionCookie, signSession, type Role } from "@/lib/session";
 import { PORTALS } from "@/lib/portals";
 import { getSession } from "@/lib/auth";
 import { str, type FormState } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { str, type FormState } from "@/lib/utils";
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
 
-type UserRow = { id: number; name: string; role: Role; status: string; password_hash: string };
+type UserRow = { id: number; name: string; role: Role; status: string; password_hash: string; must_change_password: number };
 
 export async function loginAction(_prev: FormState, form: FormData): Promise<FormState> {
   const identifier = str(form, "identifier").toLowerCase();
@@ -43,7 +43,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   }
 
   const user = await queryOne<UserRow>(
-    "SELECT id, name, role, status, password_hash FROM users WHERE email = ? OR mobile = ? LIMIT 1",
+    "SELECT id, name, role, status, password_hash, must_change_password FROM users WHERE email = ? OR mobile = ? LIMIT 1",
     [identifier, identifier]
   );
   // The student and parent apps have no captcha, so other accounts can't be tried there (not even their password)
@@ -68,11 +68,14 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   }
 
   await execute("UPDATE users SET last_login_at = NOW() WHERE id = ?", [user.id]);
-  const token = await signSession({ uid: user.id, role: user.role, name: user.name });
+  // Signed in with a temporary password (new account or reset by the office): choose your own first
+  const mustChange = Number(user.must_change_password) === 1;
+  const token = await signSession({ uid: user.id, role: user.role, name: user.name, mustChange });
   (await cookies()).set(sessionCookie(token));
 
   const home = HOME[user.role];
-  redirect(next && next.startsWith(home) ? next : home);
+  const dest = next && next.startsWith(home) ? next : home;
+  redirect(mustChange ? `${FIRST_PASSWORD_PATH}?next=${encodeURIComponent(dest)}` : dest);
 }
 
 export async function logoutAction() {

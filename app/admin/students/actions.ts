@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAction } from "@/lib/rbac";
@@ -166,4 +167,32 @@ export async function resetDeviceAction(form: FormData) {
   await execute("UPDATE students SET device_id = NULL, device_bound_at = NULL, qr_salt = ? WHERE id = ?", [crypto.randomBytes(16).toString("hex"), studentId]);
   await audit(session.uid, "reset_device", "student", studentId);
   revalidatePath(`/admin/students/${studentId}`);
+}
+
+export type AppPasswordState = { ok?: boolean; message?: string; password?: string; login?: string; name?: string } | null;
+
+/**
+ * New temporary password for a student's app login or a linked parent's app login. The office shares it
+ * privately; at the next sign-in the person must choose their own (users.must_change_password).
+ */
+export async function resetAppPasswordAction(_prev: AppPasswordState, form: FormData): Promise<AppPasswordState> {
+  const session = await requireAction("students", "edit");
+  const studentId = Number(str(form, "student_id"));
+  const userId = Number(str(form, "user_id"));
+  // Only the student's own login or a parent linked to this student
+  const target = await queryOne<{ name: string; role: string; email: string | null; mobile: string | null }>(
+    `SELECT u.name, u.role, u.email, u.mobile FROM users u
+      WHERE u.id = ? AND (
+        (u.role = 'student' AND u.id = (SELECT s.user_id FROM students s WHERE s.id = ?))
+        OR (u.role = 'parent' AND u.id IN (SELECT p.user_id FROM parents p JOIN student_parents sp ON sp.parent_id = p.id WHERE sp.student_id = ?)))`,
+    [userId, studentId, studentId]
+  );
+  if (!target) return { message: "This login doesn't belong to this student." };
+  const password = crypto.randomBytes(6).toString("base64url");
+  await execute("UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?", [await bcrypt.hash(password, 10), userId]);
+  // Clear failed attempts so a locked-out person can sign in straight away
+  await execute("DELETE FROM login_history WHERE user_id = ? AND success = 0", [userId]);
+  await audit(session.uid, target.role === "student" ? "reset_student_password" : "reset_parent_password", "student", studentId, { user_id: userId });
+  revalidatePath(`/admin/students/${studentId}`);
+  return { ok: true, message: `New temporary password for ${target.name}.`, password, login: target.email ?? target.mobile ?? "", name: target.name };
 }

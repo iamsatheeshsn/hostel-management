@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   const [settings, meals] = await Promise.all([getSettings(), getMeals()]);
   return (
     <>
-      <PageHeader title="Settings" description="Hostel name, meal timings, night headcount rules and alerts to parents." />
+      <PageHeader title="Settings" description="Hostel name, meal timings and QR, night headcount rules, complaints and alerts to parents." />
       <ReadOnly when={!may.edit}>
         <SettingsForm settings={settings} meals={meals} />
       </ReadOnly>

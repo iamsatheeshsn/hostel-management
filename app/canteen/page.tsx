@@ -5,11 +5,11 @@ import { requireRole } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { currentMeal, formatTime, getMeals, hhmm, localDate, nextMeal, roundInfo } from "@/lib/meals";
-import { mealStats } from "@/lib/serving";
+import { bookedAllergies, mealStats } from "@/lib/serving";
 import { cn, formatDate, pct } from "@/lib/utils";
 import { LinkButton } from "@/components/ui/button";
 import { MEAL_COLORS } from "@/components/meal-stats";
-import { KitchenSummary } from "@/components/kitchen-summary";
+import { KitchenAllergies, KitchenSummary } from "@/components/kitchen-summary";
 import { menuFor } from "@/lib/waste";
 import { MEAL_ICON } from "@/components/student/ui";
 
@@ -27,7 +27,7 @@ export default async function CanteenHome() {
   const session = await requireRole("canteen");
   const today = localDate();
   const info = await roundInfo();
-  const [meals, todayStats, tomorrowStats, rounds, menu] = await Promise.all([
+  const [meals, todayStats, tomorrowStats, rounds, menu, allergies] = await Promise.all([
     getMeals(),
     mealStats(today),
     mealStats(info.mealDate),
@@ -37,6 +37,7 @@ export default async function CanteenHome() {
       [info.mealDate]
     ),
     menuFor(today),
+    bookedAllergies(today),
   ]);
   const [mayScan, mayWaste, mayBuy, mayIssue, mayMenu] = await Promise.all([can("scanner"), can("waste", "add"), can("inventory", "add"), can("inventory", "edit"), can("meals")]);
   const cur = currentMeal(meals);
@@ -271,6 +272,12 @@ export default async function CanteenHome() {
 
         {/* Kitchen */}
         <aside className="min-w-0 space-y-6">
+          {allergies.length > 0 && (
+            <section>
+              <h2 className="mb-3 font-display text-xl font-semibold text-ink-900">Allergies</h2>
+              <KitchenAllergies rows={allergies} focus={(cur ?? nxt)?.code} />
+            </section>
+          )}
           <section>
             <h2 className="mb-3 font-display text-xl font-semibold text-ink-900">Store &amp; waste</h2>
             <KitchenSummary className="grid gap-3 md:grid-cols-3 xl:grid-cols-1" />

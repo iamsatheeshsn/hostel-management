@@ -119,7 +119,7 @@ async function addStudent(name, gender, allocateTo) {
   const mobile = `98${String(46000000 + seq * 137).padStart(8, "0")}`;
   const [course, dept] = courses[seq % courses.length];
   const [u] = await conn.query(
-    "INSERT INTO users (name, email, mobile, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, 'student', 1)",
+    "INSERT INTO users (name, email, mobile, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, 'student', 0)",
     [name, email, mobile, demoHash]
   );
   const joined = new Date(Date.now() - (30 + seq * 3) * 86400000).toISOString().slice(0, 10);
