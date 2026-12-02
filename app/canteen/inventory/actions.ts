@@ -231,3 +231,75 @@ export async function adjustStockAction(_prev: FormState, form: FormData): Promi
   revalidatePath("/canteen/inventory", "layout");
   return { ok: true, message: "Stock updated." };
 }
+
+// ---------- Physical stock count ----------
+
+export type CountChange = { itemId: number; name: string; unit: string; from: number; to: number };
+export type CountState =
+  | { ok: true; message: string; counted: number; changes: CountChange[]; note: string }
+  | { ok?: false; message: string; stale?: boolean }
+  | null;
+
+/** Quantities are stored to 3 decimals; anything smaller is the same count. */
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+export async function saveStockCountAction(_prev: CountState, form: FormData): Promise<CountState> {
+  const session = await requireAction("inventory", "edit");
+  const note = str(form, "note").slice(0, 200);
+  let raw: { itemId: number; counted: string | number; seen: string | number }[] = [];
+  try {
+    raw = JSON.parse(String(form.get("counts") ?? "[]"));
+  } catch {}
+  if (!Array.isArray(raw)) raw = [];
+  const lines = raw
+    .filter((l) => l && Number(l.itemId) > 0 && String(l.counted ?? "").trim() !== "")
+    .map((l) => ({ itemId: Number(l.itemId), counted: Number(l.counted), seen: Number(l.seen) }));
+  if (!lines.length) return { message: "Enter the counted quantity for at least one item." };
+  if (lines.some((l) => !Number.isFinite(l.counted) || l.counted < 0 || l.counted >= 1e7)) return { message: "Counted quantities must be 0 or more." };
+  if (new Set(lines.map((l) => l.itemId)).size !== lines.length) return { message: "An item is listed twice." };
+
+  const reason = note ? `Stock count: ${note}` : "Stock count";
+  const result = await transaction(async (conn) => {
+    const ids = lines.map((l) => l.itemId);
+    const stock = await lockedStock(ids, conn);
+    const active = await query<{ id: number }>(`SELECT id FROM inventory_items WHERE is_active = 1 AND id IN (${ids.map(() => "?").join(",")})`, ids, conn);
+    const isActive = new Set(active.map((r) => Number(r.id)));
+    const missing = lines.filter((l) => !stock.has(l.itemId) || !isActive.has(l.itemId));
+    if (missing.length) return { error: "Some items are no longer in use. Refresh the page and count again.", stale: true };
+    // Stock moved (an issue or purchase) since the sheet was opened: counts may no longer match
+    const moved = lines.filter((l) => Number.isFinite(l.seen) && Math.abs(round3(stock.get(l.itemId)!.stock) - round3(l.seen)) >= 0.0005);
+    if (moved.length) {
+      const names = moved.map((l) => stock.get(l.itemId)!.name).join(", ");
+      return { error: `Stock changed since you opened this sheet for: ${names}. The figures have been refreshed; check those counts and save again.`, stale: true };
+    }
+    const changes: CountChange[] = [];
+    for (const l of lines) {
+      const s = stock.get(l.itemId)!;
+      const from = round3(s.stock);
+      const to = round3(l.counted);
+      const diff = round3(to - from);
+      if (Math.abs(diff) < 0.0005) continue;
+      await execute("INSERT INTO stock_transactions (item_id, txn_date, type, qty_change, reason, created_by) VALUES (?, ?, 'correction', ?, ?, ?)", [l.itemId, today(), diff, reason, session.uid], conn);
+      changes.push({ itemId: l.itemId, name: s.name, unit: s.unit, from, to });
+    }
+    await audit(
+      session.uid,
+      "count",
+      "stock",
+      null,
+      { note: note || null, counted: lines.length, adjusted: changes.length, changes: changes.map((c) => ({ itemId: c.itemId, from: c.from, to: c.to })) },
+      conn
+    );
+    return { changes };
+  });
+  if ("error" in result) return { message: result.error ?? "", stale: result.stale };
+  revalidatePath("/canteen/inventory", "layout");
+  const n = result.changes.length;
+  return {
+    ok: true,
+    counted: lines.length,
+    changes: result.changes,
+    note,
+    message: n ? `Stock count saved. ${n} item${n === 1 ? "" : "s"} adjusted to the counted quantity.` : "Stock count saved. Every counted item matched the system stock.",
+  };
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, BellOff, BellRing, CalendarCheck, CalendarX, CheckCheck, ChevronRight, DoorOpen, Home, Mail, MessageCircle, MoonStar, Smartphone, Utensils, X } from "lucide-react";
+import { AlertTriangle, BellOff, BellRing, CalendarCheck, CalendarX, CheckCheck, ChevronRight, DoorOpen, Home, Mail, MessageCircle, MessagesSquare, MoonStar, Smartphone, Utensils, X } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { EVENT_LABEL } from "@/lib/notify";
@@ -43,6 +43,7 @@ const STYLE: Record<string, { icon: React.ComponentType<{ className?: string }>;
   overdue: { icon: AlertTriangle, tile: "from-rose-400 to-red-600" },
   absent_night: { icon: MoonStar, tile: "from-indigo-400 to-violet-600" },
   missed_meal: { icon: Utensils, tile: "from-amber-300 to-orange-500" },
+  parent_query_reply: { icon: MessagesSquare, tile: "from-violet-400 to-fuchsia-600" },
 };
 const FALLBACK = { icon: BellRing, tile: "from-stone-300 to-stone-500" };
 
@@ -232,6 +233,7 @@ export default async function ParentAlerts({ searchParams }: { searchParams: Pro
 /** "View leave" / "View meals" / "View details" for an alert that links somewhere. */
 function viewLabel(event: string) {
   const c = catOf(event);
+  if (event === "parent_query_reply") return "View reply";
   return c === "meals" ? "View meals" : c === "leave" ? "View leave" : "View details";
 }
 

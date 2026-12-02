@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BedDouble, Camera, DoorOpen, FileSpreadsheet, GraduationCap, Search, UserPlus, Users } from "lucide-react";
+import { BedDouble, Camera, DoorOpen, FileSpreadsheet, GraduationCap, MessagesSquare, Search, UserPlus, Users } from "lucide-react";
 import { cn, formatDate, pct } from "@/lib/utils";
 import { queryOne } from "@/lib/db";
 import { PageHeader, EmptyState } from "@/components/ui/misc";
@@ -116,6 +116,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
          FROM students s`
     ),
   ]);
+  const openQuestions = Number((await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM parent_queries WHERE status = 'open'"))?.n ?? 0);
   const n = (k: keyof Summary) => Number(sum?.[k] ?? 0);
   const residents = n("residents");
   const veg = n("veg");
@@ -137,7 +138,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         title="Students"
         description="Everyone who lives, or has lived, in the hostel."
         actions={
-          may.add && (
+          <>
+            <LinkButton href="/admin/students/questions" variant="secondary">
+              <MessagesSquare className="size-4" /> Parent questions
+              {openQuestions > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white">{openQuestions}</span>}
+            </LinkButton>
+            {may.add && (
             <>
               <LinkButton href="/admin/students/import" variant="secondary">
                 <FileSpreadsheet className="size-4" /> Import from Excel
@@ -146,7 +152,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                 <UserPlus className="size-4" /> Add student
               </LinkButton>
             </>
-          )
+            )}
+          </>
         }
       />
 

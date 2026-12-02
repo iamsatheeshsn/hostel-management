@@ -4,14 +4,14 @@ import {
   Bell,
   CalendarCheck,
   Camera,
-  Check,
   ChevronDown,
+  ChevronRight,
   House,
   KeyRound,
   LogOut,
   Mail,
   MapPin,
-  MessageCircle,
+  MessagesSquare,
   Phone,
   ShieldCheck,
   Smartphone,
@@ -27,6 +27,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { PasswordForm } from "@/app/account/password-form";
 import { logoutAction } from "@/app/login/actions";
 import { MyPhotoForm } from "@/components/photo-forms";
+import { AlertChannels } from "./alert-channels";
 import { AppCard, IconTile, LargeTitle, ListGroup, Pill, SectionLabel } from "@/components/student/ui";
 import { ordinalYear } from "@/components/student/profile-ui";
 import { StudentPhoto, UserPhoto } from "@/components/student-photo";
@@ -37,9 +38,9 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ParentProfile() {
   const session = await requireRole("parent");
   const [me, kids, photoV, unread] = await Promise.all([
-    queryOne<{ name: string; relation: string | null; mobile: string | null; whatsapp: string | null; email: string | null; address: string | null; since: string | null }>(
+    queryOne<{ name: string; relation: string | null; mobile: string | null; whatsapp: string | null; email: string | null; address: string | null; since: string | null; alert_channels: "both" | "whatsapp" | "email" | null }>(
       `SELECT COALESCE(p.name, u.name) AS name, p.relation, COALESCE(p.mobile, u.mobile) AS mobile, p.whatsapp, COALESCE(p.email, u.email) AS email,
-              p.address, COALESCE(p.created_at, u.created_at) AS since
+              p.address, COALESCE(p.created_at, u.created_at) AS since, p.alert_channels
          FROM users u LEFT JOIN parents p ON p.user_id = u.id WHERE u.id = ? LIMIT 1`,
       [session.uid]
     ),
@@ -55,6 +56,12 @@ export default async function ParentProfile() {
       )
     : null;
   const toAck = Number(ack?.n ?? 0);
+  const q = await queryOne<{ open: number | null; answered: number | null }>(
+    "SELECT SUM(status = 'open') AS open, SUM(status = 'answered') AS answered FROM parent_queries WHERE parent_user_id = ?",
+    [session.uid]
+  );
+  const openQ = Number(q?.open ?? 0);
+  const answeredQ = Number(q?.answered ?? 0);
   const name = me?.name ?? session.name;
   const living = kids.filter((k) => k.status !== "vacated");
   const whatsapp = me?.whatsapp ?? me?.mobile ?? null;
@@ -139,39 +146,34 @@ export default async function ParentProfile() {
         </div>
       </section>
 
-      {/* How alerts reach the parent */}
+      {/* How alerts reach the parent (PP-09) */}
       <section>
-        <SectionLabel>Alerts reach you on</SectionLabel>
+        <SectionLabel>How you get alerts</SectionLabel>
         <AppCard className="p-3">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { icon: Smartphone, label: "This app", value: "Always on", tile: "from-brand-400 to-brand-700", on: true },
-              { icon: MessageCircle, label: "WhatsApp", value: whatsapp ?? "Not set", tile: "from-emerald-400 to-teal-600", on: !!whatsapp },
-              { icon: Mail, label: "Email", value: me?.email ?? "Not set", tile: "from-sky-400 to-blue-600", on: !!me?.email },
-            ].map((c) => (
-              <div key={c.label} className="relative min-w-0 rounded-[18px] bg-canvas px-2 pb-2.5 pt-3 text-center ring-1 ring-line/70">
-                <span className={cn("absolute right-2 top-2 grid size-4 place-items-center rounded-full", c.on ? "bg-emerald-500 text-white" : "bg-stone-200 text-stone-400")}>
-                  <Check className="size-2.5" strokeWidth={3.5} />
-                </span>
-                <span className={cn("mx-auto grid size-9 place-items-center rounded-[12px] bg-gradient-to-br text-white shadow-sm", c.tile)}>
-                  <c.icon className="size-[17px]" />
-                </span>
-                <p className="mt-1.5 text-[12.5px] font-semibold text-body">{c.label}</p>
-                <p className="truncate text-[10.5px] text-muted" title={c.value}>
-                  {c.value}
-                </p>
-              </div>
-            ))}
-          </div>
+          <AlertChannels value={me?.alert_channels ?? "both"} whatsapp={whatsapp} email={me?.email ?? null} />
           {me?.address && (
             <p className="mt-3 flex items-start gap-2 border-t border-line/70 px-1 pt-3 text-[12.5px] text-muted">
               <MapPin className="mt-0.5 size-3.5 shrink-0 text-brand-600" />
               <span className="min-w-0">{me.address}</span>
             </p>
           )}
-          <p className="mt-2.5 px-1 text-[11.5px] leading-snug text-muted">You get a message when your child asks for leave, leaves or returns, misses a booked meal or is late back. To change these details, ask the hostel office.</p>
+          <p className="mt-2 px-1 text-[11.5px] leading-snug text-muted">To change your number, email or address, ask the hostel office.</p>
         </AppCard>
       </section>
+
+      {/* Questions to the office (PP-08) */}
+      <Link href="/parent/questions" className="block transition active:scale-[0.99]">
+        <AppCard className="flex items-center gap-3 p-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-400 to-fuchsia-600 text-white shadow-sm">
+            <MessagesSquare className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-body">Ask the hostel office</span>
+            <span className="block truncate text-xs text-muted">{openQ ? `${openQ} question${openQ === 1 ? "" : "s"} waiting for a reply` : answeredQ ? `${answeredQ} answered` : "Send a question about fees, leave, food or anything else"}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-ink-300" />
+        </AppCard>
+      </Link>
 
       {/* Settings */}
       <section>

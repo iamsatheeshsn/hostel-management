@@ -7,6 +7,7 @@ import { fmtDT } from "./leave";
 import { runBackup } from "./backup";
 import { audit } from "./audit";
 import { autoCloseComplaints } from "./complaints";
+import { qty, stockLevels, stockStatus } from "./inventory";
 
 async function once(key: string) {
   const r = await execute("INSERT IGNORE INTO job_runs (job_key) VALUES (?)", [key]);
@@ -120,6 +121,32 @@ export async function nightlyBackup(now = new Date()) {
   }
 }
 
+/**
+ * IN-10: when an item's stock falls to or below its minimum level, tell the canteen and the office
+ * (in-app). Each item is reported at most once a day; items that run low together share one alert.
+ */
+export async function lowStockCheck(now = new Date()) {
+  const date = localDate(now);
+  const low = (await stockLevels()).filter((i) => Number(i.min_stock) > 0 && stockStatus({ stock: Number(i.stock), min_stock: Number(i.min_stock) }) !== "ok");
+  const fresh: typeof low = [];
+  for (const i of low) if (await once(`low-stock:${date}:${i.id}`)) fresh.push(i);
+  if (!fresh.length) return;
+  const out = fresh.filter((i) => Number(i.stock) <= 0);
+  const line = (i: (typeof fresh)[number]) => `• ${i.name}: ${Number(i.stock) <= 0 ? "out of stock" : `${qty(i.stock, i.unit)} left`} (minimum ${qty(i.min_stock, i.unit)})`;
+  await notify({
+    event: "low_stock",
+    toCanteen: true,
+    toAdmins: true,
+    subject:
+      fresh.length === 1
+        ? `${fresh[0].name} is ${Number(fresh[0].stock) <= 0 ? "out of stock" : "running low"}`
+        : `${fresh.length} items are running low${out.length ? ` (${out.length} out of stock)` : ""}`,
+    text: ["These items are at or below their minimum stock:", ...fresh.map(line), "", "Plan a purchase in Inventory."].join("\n"),
+    links: { staff: "/canteen/inventory" },
+    dedupe: `low-stock:${date}:${fresh.map((i) => i.id).join(",")}`.slice(0, 100),
+  });
+}
+
 /** Closes complaints the student never confirmed, once an hour. */
 async function complaintAutoClose(now = new Date()) {
   if (!(await once(`complaint-close:${localDate(now)}:${now.getHours()}`))) return;
@@ -132,6 +159,7 @@ export async function runJobs() {
   await missedMealCheck();
   await overdueCheck();
   await nightlyBackup();
+  await lowStockCheck().catch((e) => console.error("[low-stock]", e));
 }
 
 const g = globalThis as unknown as { __hmsJobs?: NodeJS.Timeout; __hmsJobBusy?: boolean };

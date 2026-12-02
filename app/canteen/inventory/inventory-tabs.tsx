@@ -4,9 +4,10 @@ import { cn } from "@/lib/utils";
 import { LinkButton } from "@/components/ui/button";
 import { perms } from "@/lib/rbac";
 
-const TABS = [
+const TABS: { key: string; label: string; href: string; needs?: "edit" }[] = [
   { key: "stock", label: "Stock", href: "/canteen/inventory" },
   { key: "purchases", label: "Purchases", href: "/canteen/inventory/purchases" },
+  { key: "count", label: "Stock count", href: "/canteen/inventory/count", needs: "edit" },
   { key: "items", label: "Items & suppliers", href: "/canteen/inventory/items" },
 ];
 
@@ -33,7 +34,7 @@ export async function InventoryHeader({ active, title, description }: { active: 
         </div>
       </div>
       <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !t.needs || may[t.needs]).map((t) => (
           <Link
             key={t.key}
             href={t.href}

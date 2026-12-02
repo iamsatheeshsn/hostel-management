@@ -6,10 +6,14 @@ export type NotifyInput = {
   event: string;
   studentId?: number | null;
   toParent?: boolean;
+  /** With toParent: only this parent's account (e.g. the parent who asked a question), not just the main contact */
+  parentUserId?: number;
   toStudent?: boolean;
   toAdmins?: boolean;
   toWardens?: boolean;
   toStaff?: boolean;
+  /** Canteen staff (in-app), e.g. low-stock alerts */
+  toCanteen?: boolean;
   subject: string;
   text: string;
   /** The same alert worded for the student ("You missed…"); without it the student gets `subject`/`text`. */
@@ -33,10 +37,19 @@ export const EVENT_LABEL: Record<string, string> = {
   missed_meal: "Missed meal",
   complaint_new: "New complaint",
   complaint_update: "Complaint update",
+  parent_query: "Question from a parent",
+  parent_query_reply: "Reply from the hostel office",
+  low_stock: "Low stock",
   test: "Test message",
 };
 
-type Recipient = { type: "parent" | "student" | "admin" | "warden" | "staff"; userId: number | null; email: string | null; whatsapp: string | null; link?: string };
+/** How a parent wants optional alerts (parents.alert_channels); the in-app alert is always kept. */
+export type AlertChannels = "both" | "whatsapp" | "email";
+
+/** Safety alerts always go by WhatsApp and email, whatever the parent chose. */
+export const SAFETY_EVENTS = new Set(["overdue", "absent_night"]);
+
+type Recipient = { type: "parent" | "student" | "admin" | "warden" | "staff" | "canteen"; userId: number | null; email: string | null; whatsapp: string | null; link?: string; channels?: AlertChannels };
 
 /** The screen an alert opens, so it reaches only people whose role may open that screen. */
 function alertModule(link: string | undefined): string | null {
@@ -65,12 +78,12 @@ const ROLE_SEES = (module: string | null) =>
 async function recipients(input: NotifyInput): Promise<Recipient[]> {
   const out: Recipient[] = [];
   if (input.studentId && input.toParent) {
-    const parents = await query<{ user_id: number | null; email: string | null; whatsapp: string | null; mobile: string }>(
-      `SELECT p.user_id, p.email, p.whatsapp, p.mobile FROM parents p JOIN student_parents sp ON sp.parent_id = p.id
-        WHERE sp.student_id = ? ORDER BY sp.is_primary DESC LIMIT 1`,
-      [input.studentId]
+    const parents = await query<{ user_id: number | null; email: string | null; whatsapp: string | null; mobile: string; alert_channels: AlertChannels | null }>(
+      `SELECT p.user_id, p.email, p.whatsapp, p.mobile, p.alert_channels FROM parents p JOIN student_parents sp ON sp.parent_id = p.id
+        WHERE sp.student_id = ? ${input.parentUserId ? "AND p.user_id = ?" : ""} ORDER BY sp.is_primary DESC LIMIT 1`,
+      input.parentUserId ? [input.studentId, input.parentUserId] : [input.studentId]
     );
-    for (const p of parents) out.push({ type: "parent", userId: p.user_id, email: p.email, whatsapp: p.whatsapp || p.mobile, link: input.links?.parent });
+    for (const p of parents) out.push({ type: "parent", userId: p.user_id, email: p.email, whatsapp: p.whatsapp || p.mobile, link: input.links?.parent, channels: p.alert_channels ?? "both" });
   }
   if (input.studentId && input.toStudent) {
     const s = await queryOne<{ user_id: number }>("SELECT user_id FROM students WHERE id = ?", [input.studentId]);
@@ -101,7 +114,27 @@ async function recipients(input: NotifyInput): Promise<Recipient[]> {
     const staff = await query<{ id: number }>(`SELECT u.id FROM users u WHERE u.role = 'staff' AND u.status = 'active' AND ${ROLE_SEES("leave")}`, ["leave"]);
     staff.forEach((u) => out.push({ type: "staff", userId: u.id, email: null, whatsapp: null, link: "/staff" }));
   }
+  if (input.toCanteen) {
+    const m = alertModule(input.links?.staff);
+    const cooks = await query<{ id: number }>(`SELECT u.id FROM users u WHERE u.role = 'canteen' AND u.status = 'active' AND ${ROLE_SEES(m)}`, m ? [m] : []);
+    cooks.forEach((u) => out.push({ type: "canteen", userId: u.id, email: null, whatsapp: null, link: input.links?.staff }));
+  }
   return out;
+}
+
+/**
+ * The channels a parent's alert goes out on: what the parent chose (WhatsApp, email or both), except
+ * safety alerts, which always use both. If the chosen channel has no address, the other one is used.
+ */
+export function parentChannels(event: string, pref: AlertChannels | undefined, has: { email: boolean; whatsapp: boolean }) {
+  const want = SAFETY_EVENTS.has(event) ? "both" : (pref ?? "both");
+  let email = want !== "whatsapp" && has.email;
+  let whatsapp = want !== "email" && has.whatsapp;
+  if (!email && !whatsapp) {
+    email = has.email;
+    whatsapp = has.whatsapp;
+  }
+  return { email, whatsapp };
 }
 
 /** Records the alert for every recipient and channel, then sends what can be sent automatically. */
@@ -114,8 +147,9 @@ export async function notify(input: NotifyInput) {
     const rows: { channel: "email" | "whatsapp" | "inapp"; to: string | null; status: string }[] = [];
     if (r.userId) rows.push({ channel: "inapp", to: null, status: "sent" });
     if (r.type === "parent") {
-      if (r.email) rows.push({ channel: "email", to: r.email, status: "queued" });
-      if (r.whatsapp && waMode !== "off") rows.push({ channel: "whatsapp", to: r.whatsapp, status: waMode === "api" ? "queued" : "manual" });
+      const ch = parentChannels(input.event, r.channels, { email: !!r.email, whatsapp: !!r.whatsapp && waMode !== "off" });
+      if (ch.email && r.email) rows.push({ channel: "email", to: r.email, status: "queued" });
+      if (ch.whatsapp && r.whatsapp) rows.push({ channel: "whatsapp", to: r.whatsapp, status: waMode === "api" ? "queued" : "manual" });
     }
     const msg = r.type === "student" && input.forStudent ? input.forStudent : input;
     for (const row of rows) {

@@ -16,7 +16,9 @@ const tabs = [
   { href: "/parent/profile", label: "Profile", icon: UserRound },
 ];
 
-const isActive = (pathname: string, href: string) => (href === "/parent" ? pathname === href : pathname.startsWith(href));
+// "Ask the office" lives under Profile
+const isActive = (pathname: string, href: string) =>
+  href === "/parent" ? pathname === href : pathname.startsWith(href) || (href === "/parent/profile" && pathname.startsWith("/parent/questions"));
 
 /** Keeps the chosen child (?child=) when moving between screens that show one child. */
 function useChildQuery() {

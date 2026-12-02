@@ -189,6 +189,8 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 
 ### 8. Inventory (Canteen)
 - Item master (vegetables, fish, meat, rice, oil, dairy, groceries…) with units and minimum level
+- Low-stock alert to canteen and office (once a day per item)
+- Physical stock count (Inventory → Stock count): counted vs system, differences corrected in one save
 - Supplier master
 - Purchase entry (e.g. "10 kg vegetables today") with rate and amount
 - **Bill upload** (photo / PDF); "no bill" requires a reason and is flagged
@@ -218,6 +220,8 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 - Child's status (in hostel / on leave / checked out), leave requests and approvals
 - Check-out / check-in times, meal attendance, alert history
 - Switch between multiple children; contact the hostel
+- Choose WhatsApp, email or both for alerts (safety alerts always both)
+- Ask the office: questions answered on Admin → Students → Parent questions, reply arrives as an alert
 
 ### 12. Notifications
 - Email: always automatic
