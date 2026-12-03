@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 import { ago, categoryStyle, EVENT_TEXT } from "./meta";
 import { PhotoStrip } from "./photos";
 import { EVENT_ICON, STEP_OF, STEPS } from "./steps";
-import { OfficePanel, type Tech } from "./office-panel";
+import { CommentBox, OfficePanel, type Tech } from "./office-panel";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, ROLE_LABEL } from "@/components/ui/badge";
 import { StudentPhoto } from "@/components/student-photo";
@@ -299,6 +299,15 @@ export async function ComplaintDetail({ session, id, base }: { session: Session;
             </div>
           </Card>
 
+          {canHandle && (
+            <Card className="overflow-hidden">
+              <CardHeader title="Add a comment" description="Without changing the status" />
+              <div className="p-4">
+                <CommentBox key={`comment-${c.id}`} id={c.id} />
+              </div>
+            </Card>
+          )}
+
           <Card className="overflow-hidden">
             <CardHeader title="Raised by" />
             <div className="flex items-center gap-4 p-5">
@@ -486,7 +495,17 @@ export async function ComplaintDetail({ session, id, base }: { session: Session;
                           <span>Automatic</span>
                         )}
                       </p>
-                      {e.note && <p className="mt-1.5 whitespace-pre-line break-words rounded-xl bg-canvas px-3 py-2 text-[13px] text-body ring-1 ring-line/70">{e.note}</p>}
+                      {e.note && (
+                        <p
+                          className={cn(
+                            "mt-1.5 whitespace-pre-line break-words rounded-xl px-3 py-2 text-[13px] text-body ring-1",
+                            e.status === "staff_note" ? "bg-amber-50 ring-amber-200" : e.status === "comment" ? "bg-sky-50 ring-sky-100" : "bg-canvas ring-line/70"
+                          )}
+                        >
+                          {e.note}
+                        </p>
+                      )}
+                      {e.status === "staff_note" && <p className="mt-1 text-[11px] font-semibold text-amber-700">Only the office and wardens can see this</p>}
                       {mail && (
                         <p className={cn("mt-1.5 flex items-center gap-1.5 text-xs font-semibold", mail.cls)}>
                           <mail.icon className="size-3.5" /> {mail.text}

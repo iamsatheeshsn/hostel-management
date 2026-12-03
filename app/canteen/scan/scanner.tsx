@@ -241,7 +241,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
         </div>
 
         {/* Camera */}
-        <div className={cn("relative overflow-hidden rounded-[2rem] bg-ink-950 shadow-pop", result ? "min-h-[30rem]" : "aspect-[4/3]", mode !== "camera" && "hidden")}>
+        <div className={cn("relative overflow-hidden rounded-[2rem] bg-ink-950 shadow-pop", !result && "aspect-[4/3]", mode !== "camera" && "hidden")}>
           <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
           <canvas ref={canvasRef} className="hidden" />
           {camState === "on" && !result && (
@@ -255,7 +255,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
               <p className="absolute bottom-5 rounded-full bg-black/40 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur">Hold the student&apos;s QR inside the frame</p>
             </div>
           )}
-          {camState !== "on" && (
+          {camState !== "on" && !result && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center text-white">
               <div>
                 {camState === "error" ? <CameraOff className="mx-auto size-10 text-rose-300" /> : <Camera className="mx-auto size-10 text-saffron-300" />}
@@ -271,7 +271,11 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
 
         {/* Manual */}
         {mode === "manual" && (
-          <div className={cn("relative min-h-[26rem] overflow-hidden rounded-[2rem] border border-line bg-white p-4 shadow-card", result && "min-h-[30rem]")}>
+          <div className={cn("relative overflow-hidden rounded-[2rem] border border-line bg-white shadow-card", result ? "border-transparent" : "min-h-[26rem] p-4")}>
+            {result ? (
+              <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id, reason) => submit({ studentId: id, extra: true, extraReason: reason })} busy={busy} />
+            ) : (
+            <>
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-400" />
               <input
@@ -304,7 +308,8 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
                 </li>
               ))}
             </ul>
-            {result && <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id, reason) => submit({ studentId: id, extra: true, extraReason: reason })} busy={busy} />}
+            </>
+            )}
           </div>
         )}
       </div>
@@ -382,9 +387,9 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
           : result.message;
 
   return (
-    // Scrolls instead of clipping when the box is short; centred when everything fits
-    <div className={cn("absolute inset-0 z-10 animate-fade-up overflow-y-auto text-white", tone)}>
-      <div className="flex min-h-full flex-col items-center justify-center px-6 py-5 text-center">
+    // In the page flow (not laid over a fixed-size box), so the box grows to show everything
+    <div className={cn("relative z-10 w-full animate-fade-up text-white", tone)}>
+      <div className="flex min-h-[30rem] flex-col items-center justify-center px-6 py-6 text-center">
       <div className="flex items-center gap-2.5">
         {result.status === "served" ? <CheckCircle2 className="size-9" /> : result.status === "not_booked" || result.status === "duplicate" ? <AlertTriangle className="size-9" /> : <XCircle className="size-9" />}
         <p className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</p>

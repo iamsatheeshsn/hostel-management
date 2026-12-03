@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck, Eye, Hammer, RotateCcw, Send, ThumbsUp, X } from "lucide-react";
+import { Check, ClipboardCheck, Eye, Hammer, MessageSquareText, NotebookPen, RotateCcw, Send, ThumbsUp, X } from "lucide-react";
 import type { ComplaintStatus } from "@/lib/complaints";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,8 @@ export const EVENT_ICON: Record<string, { icon: React.ComponentType<{ className?
   rejected: { icon: X, cls: "bg-rose-100 text-rose-600" },
   cancelled: { icon: X, cls: "bg-stone-200 text-stone-600" },
   reopened: { icon: RotateCcw, cls: "bg-rose-100 text-rose-600" },
+  comment: { icon: MessageSquareText, cls: "bg-sky-100 text-sky-700" },
+  staff_note: { icon: NotebookPen, cls: "bg-amber-100 text-amber-800" },
 };
 
 /** A thin five-part progress bar for light backgrounds (the office list). */

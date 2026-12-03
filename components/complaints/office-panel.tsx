@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Ban, CheckCircle2, CircleCheck, Eye, Hammer, Hourglass, Send } from "lucide-react";
+import { Ban, CheckCircle2, CircleCheck, Eye, Hammer, Hourglass, MessageSquareText, NotebookPen, Send } from "lucide-react";
 import type { ComplaintStatus } from "@/lib/complaints";
-import { complaintStatusAction, forwardComplaintAction, resolveComplaintAction } from "@/app/complaint-actions";
+import { complaintCommentAction, complaintStatusAction, forwardComplaintAction, resolveComplaintAction } from "@/app/complaint-actions";
 import { Field, FormAlert, Select, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Dialog } from "@/components/ui/dialog";
@@ -199,5 +199,62 @@ export function OfficePanel({ id, status, techs, category, technicianId }: { id:
         <Reject id={id} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Admin / warden comment that doesn't change the status: a message to the student (they get an alert)
+ * or a staff-only note for the office and wardens.
+ */
+export function CommentBox({ id }: { id: number }) {
+  const [state, action] = useActionState(complaintCommentAction, null);
+  const [visibility, setVisibility] = useState<"student" | "staff">("student");
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
+  return (
+    <form ref={formRef} action={action} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="visibility" value={visibility} />
+      <FormAlert state={state} />
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1 ring-1 ring-line/70" role="radiogroup" aria-label="Who can see the comment">
+        {(
+          [
+            ["student", "To the student", MessageSquareText],
+            ["staff", "Staff-only note", NotebookPen],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={visibility === key}
+            onClick={() => setVisibility(key)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[12.5px] font-semibold transition",
+              visibility === key ? "bg-white text-ink-900 shadow-sm ring-1 ring-line" : "text-muted hover:text-body"
+            )}
+          >
+            <Icon className="size-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+      <Textarea
+        name="comment"
+        rows={3}
+        maxLength={500}
+        required
+        invalid={!!state?.errors?.comment}
+        placeholder={visibility === "student" ? "e.g. The plumber will come tomorrow morning." : "e.g. Spare part ordered; check again on Monday."}
+      />
+      {state?.errors?.comment && <p className="text-xs font-medium text-rose-600">{state.errors.comment}</p>}
+      <p className="text-xs text-muted">
+        {visibility === "student" ? "The student sees this on their complaint and gets an alert." : "Only the office and wardens see this. The student is not told."}
+      </p>
+      <SubmitButton className="w-full" pendingText="Adding…">
+        {visibility === "student" ? <MessageSquareText className="size-4" /> : <NotebookPen className="size-4" />} {visibility === "student" ? "Send to student" : "Add staff note"}
+      </SubmitButton>
+    </form>
   );
 }

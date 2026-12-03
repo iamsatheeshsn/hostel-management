@@ -10,6 +10,7 @@ import { isValidMaster } from "@/lib/masters";
 import { myStudent } from "@/lib/student";
 import { deleteUpload, formFiles, saveUpload, UploadError } from "@/lib/uploads";
 import {
+  addComplaintComment,
   canSee,
   ComplaintError,
   createComplaint,
@@ -148,6 +149,22 @@ export async function complaintStatusAction(_prev: FormState, form: FormData): P
     await setComplaintStatus(c.id, to, note, session.uid);
     refresh(c.id);
     return { ok: true, message: to === "in_review" ? "Marked as seen. The student has been told." : to === "in_progress" ? "Marked as work started." : "Complaint rejected." };
+  } catch (err) {
+    if (err instanceof ComplaintError) return { message: err.message };
+    throw err;
+  }
+}
+
+/** Admin / warden comment on a complaint: a message to the student or a staff-only note. */
+export async function complaintCommentAction(_prev: FormState, form: FormData): Promise<FormState> {
+  try {
+    const { session, c } = await officeComplaint(form);
+    const text = str(form, "comment").slice(0, 500);
+    const share = str(form, "visibility") !== "staff";
+    if (text.length < 2) return { errors: { comment: "Write a comment." } };
+    await addComplaintComment(c.id, text, share, session.uid);
+    refresh(c.id);
+    return { ok: true, message: share ? "Comment added. The student has been told." : "Staff note added. Only the office and wardens can see it." };
   } catch (err) {
     if (err instanceof ComplaintError) return { message: err.message };
     throw err;

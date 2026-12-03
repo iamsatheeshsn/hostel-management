@@ -33,4 +33,6 @@ export const EVENT_TEXT: Record<string, string> = {
   rejected: "Not accepted",
   cancelled: "Cancelled by the student",
   reopened: "Student said it's not fixed",
+  comment: "Message to the student",
+  staff_note: "Staff note",
 };

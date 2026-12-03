@@ -206,6 +206,23 @@ export async function setComplaintStatus(id: number, to: ComplaintStatus, note: 
   if (msg[to]) await tellStudent(c, `Complaint ${COMPLAINT_STATUS[to].student.toLowerCase()}`, msg[to]!);
 }
 
+/**
+ * A comment from the office (admin / warden) that doesn't change the status. Shared with the student
+ * (shown on their complaint and sent as an alert) or kept as a staff-only note.
+ */
+export async function addComplaintComment(id: number, text: string, shareWithStudent: boolean, byUser: number) {
+  const c = await getComplaint(id);
+  if (!c) throw new ComplaintError("Complaint not found.");
+  await transaction(async (conn) => {
+    await addEvent(conn, id, shareWithStudent ? "comment" : "staff_note", byUser, text);
+    await audit(byUser, "comment", "complaint", id, { shared: shareWithStudent }, conn);
+  });
+  if (shareWithStudent) await tellStudent(c, "New message about your complaint", text);
+}
+
+/** Event kinds that are comments, not status changes; "staff_note" is never shown to the student. */
+export const COMMENT_EVENTS = ["comment", "staff_note"];
+
 export const techSubject = (c: Pick<ComplaintRow, "priority" | "ticket_no" | "title">) => `${c.priority === "urgent" ? "URGENT: " : ""}Hostel complaint ${c.ticket_no}: ${c.title}`;
 
 /** The message a technician gets (by email, or pasted into WhatsApp when email isn't set up). */

@@ -11,6 +11,7 @@ import {
   Hammer,
   Hourglass,
   MapPin,
+  MessageSquareText,
   Package,
   RotateCcw,
   Send,
@@ -45,6 +46,7 @@ const EVENT_ICON: Record<string, { icon: React.ComponentType<{ className?: strin
   rejected: { icon: X, cls: "bg-rose-100 text-rose-600" },
   cancelled: { icon: X, cls: "bg-stone-200 text-stone-600" },
   reopened: { icon: RotateCcw, cls: "bg-rose-100 text-rose-600" },
+  comment: { icon: MessageSquareText, cls: "bg-sky-100 text-sky-700" },
 };
 
 /** What happens next, for complaints still moving. */
@@ -94,7 +96,7 @@ export default async function StudentComplaint({ params, searchParams }: { param
             ? "You cancelled this complaint"
             : st.student;
   // Everything that happened, newest first
-  const timeline = [...extras.events].reverse();
+  const timeline = [...extras.events].filter((e) => e.status !== "staff_note").reverse();
 
   return (
     <div className="space-y-5 pt-2">
@@ -266,7 +268,7 @@ export default async function StudentComplaint({ params, searchParams }: { param
                   <div className="min-w-0 flex-1 pt-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <p className={cn("text-sm font-semibold", e.status === "rejected" || e.status === "reopened" ? "text-rose-600" : "text-body")}>
-                        {e.status === "submitted" ? "You raised the complaint" : EVENT_TEXT[e.status] ?? e.status}
+                        {e.status === "submitted" ? "You raised the complaint" : e.status === "comment" ? `Message from ${e.by_role === "warden" ? "the warden" : "the hostel office"}` : EVENT_TEXT[e.status] ?? e.status}
                         {e.status === "assigned" && e.technician ? `: ${e.technician}` : ""}
                       </p>
                       <p className="shrink-0 text-[11px] text-muted">{ago(e.created_at)} ago</p>
