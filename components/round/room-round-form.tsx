@@ -21,6 +21,8 @@ export function RoomRoundForm({
   photos = {},
   meals,
   locked,
+  lateEdit = false,
+  cutoff,
   nextHref,
   doneHref,
 }: {
@@ -30,6 +32,10 @@ export function RoomRoundForm({
   photos?: Record<number, number | null>;
   meals: Meal[];
   locked: boolean;
+  /** The round has closed but this person (the admin) may still change it: a reason is required (FH-08). */
+  lateEdit?: boolean;
+  /** Cut-off time, shown with the late-change note */
+  cutoff?: string;
   nextHref: string | null;
   doneHref: string;
 }) {
@@ -60,6 +66,22 @@ export function RoomRoundForm({
       {locked && (
         <div className="flex items-center gap-2.5 rounded-2xl bg-saffron-50 px-4 py-3 text-sm font-medium text-saffron-700 ring-1 ring-saffron-100">
           <Lock className="size-4 shrink-0" /> Headcount is closed for tonight. Only the admin can make late changes.
+        </div>
+      )}
+      {lateEdit && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
+          <p className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+            <Lock className="size-4 shrink-0" /> The round closed{cutoff ? ` at ${cutoff}` : ""}. A late change needs a reason; it is kept in the Activity log.
+          </p>
+          <input
+            name="late_reason"
+            required
+            minLength={3}
+            maxLength={200}
+            placeholder="Reason for the late change (for example: student came back at 11 PM)"
+            className="h-11 w-full rounded-xl border border-amber-200 bg-white px-3.5 text-sm text-body outline-none placeholder:text-ink-300 focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+          />
+          {state?.errors?.late_reason && <p className="text-xs font-medium text-rose-600">{state.errors.late_reason}</p>}
         </div>
       )}
       {state && !state.ok && <FormAlert state={state} />}

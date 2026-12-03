@@ -174,7 +174,7 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 - Mark **present / absent in room**
 - Mark next-day availability for **Breakfast, Lunch, Evening Snacks, Dinner**
 - Students on approved leave pre-marked and locked; "all available" quick action
-- Round progress; headcount **locks at cut-off time** (admin-only edits after, audit-logged)
+- Round progress; headcount **locks at cut-off time** (admin-only edits after, with a required reason kept in the Activity log)
 - Absent-in-room (without leave) alert
 - Next-day headcount summary (per meal, veg / non-veg) sent to the canteen dashboard
 
@@ -182,7 +182,8 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 - Dynamic student QR in the PWA (refreshes every 10 s, valid for the current meal only)
 - Counter scanner screen (continuous camera scan)
 - Shows student photo, name and room on success; clear reason on failure
-- One serve per student per meal; unplanned diners recorded separately
+- One serve per student per meal; unplanned diners recorded separately with a reason (forgot to book, back from leave early, guest, other)
+- Warning banner and result note when a meal is scanned outside its serving time (30 minutes' grace either side)
 - Manual fallback by roll number (flagged)
 - Live counts: expected / served / remaining; multiple counters
 - On session close: booked-but-not-served students are marked **Missed** and the parent is alerted
@@ -236,9 +237,9 @@ The app is branded for the **College of Architecture Trivandrum (C.A.T)**: the n
 - Export to Excel / PDF, print-friendly
 
 ### 14. Settings
-- College profile and logo
-- Meal names and serving windows; headcount cut-off time
-- Leave rules (approver, grace period, parent acknowledgement)
+- College name, office address, phone and email (shown in email footers and on the parent app's Ask the office screen); the C.A.T logo is built in
+- Meal names and serving times; headcount cut-off time
+- Leave rules: late-return grace, longest leave, minimum notice, parent confirmation before approval (approvers are set in Roles & permissions)
 - Notification settings (WhatsApp mode, credentials, SMTP, templates, quiet hours)
 - QR settings (refresh interval, clock tolerance, manual fallback)
 - Masters (categories, units, courses, reasons); academic year

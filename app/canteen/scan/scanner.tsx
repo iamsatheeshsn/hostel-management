@@ -6,6 +6,7 @@ import { AlertTriangle, Camera, CameraOff, CheckCircle2, Keyboard, Loader2, Rota
 import { cn } from "@/lib/utils";
 import { StudentPhoto } from "@/components/student-photo";
 import type { ScanResult, ScanStudent } from "@/lib/serving";
+import { EXTRA_REASONS, inServingTime } from "@/lib/serving-shared";
 
 type Meal = { code: string; name: string; start_time: string; end_time: string };
 type Stats = { booked: number; served: number; plannedServed: number; extra: number; repeats: number } | null;
@@ -79,7 +80,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
   }, []);
 
   const submit = useCallback(
-    async (payload: { token?: string; studentId?: number; extra?: boolean }) => {
+    async (payload: { token?: string; studentId?: number; extra?: boolean; extraReason?: string }) => {
       setBusy(true);
       try {
         const res = await fetch("/api/canteen/scan", {
@@ -173,6 +174,14 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
   }, [q, mode]);
 
   const mealName = meals.find((m) => m.code === meal)?.name;
+  // QS-03: warn when the chosen meal is outside its serving time (checked every minute on this device)
+  const [nowHHMM, setNowHHMM] = useState(() => new Date().toTimeString().slice(0, 5));
+  useEffect(() => {
+    const t = setInterval(() => setNowHHMM(new Date().toTimeString().slice(0, 5)), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const chosen = meals.find((m) => m.code === meal);
+  const outOfTime = chosen && !inServingTime(chosen, nowHHMM) ? chosen : null;
   const remaining = stats ? Math.max(0, stats.booked - stats.plannedServed) : 0;
 
   return (
@@ -205,6 +214,15 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
             ))}
           </div>
         </div>
+
+        {outOfTime && (
+          <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 ring-1 ring-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <b>{outOfTime.name}</b> is served {fmt12(outOfTime.start_time)} – {fmt12(outOfTime.end_time)}, and it&apos;s {fmt12(nowHHMM)} now. Check you picked the right meal: scans still count as {outOfTime.name.toLowerCase()}.
+            </span>
+          </div>
+        )}
 
         {!meal && (
           <div className="flex items-center gap-2.5 rounded-2xl bg-saffron-50 px-4 py-3 text-sm font-medium text-saffron-700 ring-1 ring-saffron-100">
@@ -248,7 +266,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
               </div>
             </div>
           )}
-          {result && <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id) => submit({ studentId: id, extra: true })} busy={busy} />}
+          {result && <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id, reason) => submit({ studentId: id, extra: true, extraReason: reason })} busy={busy} />}
         </div>
 
         {/* Manual */}
@@ -286,7 +304,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
                 </li>
               ))}
             </ul>
-            {result && <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id) => submit({ studentId: id, extra: true })} busy={busy} />}
+            {result && <ResultOverlay result={result} onDismiss={dismiss} onExtra={(id, reason) => submit({ studentId: id, extra: true, extraReason: reason })} busy={busy} />}
           </div>
         )}
       </div>
@@ -328,7 +346,7 @@ export function Scanner({ meals, defaultMeal }: { meals: Meal[]; defaultMeal: st
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
-function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResult; onDismiss: () => void; onExtra: (id: number) => void; busy: boolean }) {
+function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResult; onDismiss: () => void; onExtra: (id: number, reason: string) => void; busy: boolean }) {
   const s = "student" in result ? result.student : undefined;
   // Not shown on rejected scans: no food goes out, and the reason must stay the focus
   const allergies = result.status !== "rejected" ? s?.allergies : null;
@@ -401,13 +419,25 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
         </div>
       )}
       <p className="mt-3 max-w-sm text-sm font-medium opacity-95">{detail}</p>
+      {result.status === "served" && result.outsideTime && (
+        <p className="mt-2 inline-flex max-w-sm items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-xs font-semibold">
+          <AlertTriangle className="size-3.5 shrink-0" /> Outside serving time: {result.outsideTime}
+        </p>
+      )}
+      {result.status === "not_booked" && s && (
+        <div className="mt-4 w-full max-w-sm">
+          <p className="text-xs font-bold uppercase tracking-wider opacity-90">Serve anyway? Choose why</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {Object.entries(EXTRA_REASONS).map(([key, label]) => (
+              <button key={key} onClick={() => onExtra(s.id, key)} disabled={busy} className="min-h-11 rounded-xl bg-white px-3 py-2 text-sm font-bold leading-tight text-ink-900 transition active:scale-95 disabled:opacity-60">
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {(result.status !== "served" || allergies) && (
         <div className="mt-4 flex gap-2">
-          {result.status === "not_booked" && s && (
-            <button onClick={() => onExtra(s.id)} disabled={busy} className="h-11 rounded-xl bg-white px-5 text-sm font-bold text-ink-900">
-              Serve as extra
-            </button>
-          )}
           <button onClick={onDismiss} className="inline-flex h-11 items-center gap-2 rounded-xl bg-black/20 px-5 text-sm font-bold">
             <RotateCcw className="size-4" /> Next student
           </button>
@@ -416,4 +446,10 @@ function ResultOverlay({ result, onDismiss, onExtra, busy }: { result: ScanResul
       </div>
     </div>
   );
+}
+
+/** "14:05" -> "2:05 PM" */
+function fmt12(hhmm: string) {
+  const [h, m] = hhmm.slice(0, 5).split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }

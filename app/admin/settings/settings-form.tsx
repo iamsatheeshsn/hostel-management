@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { BellRing, Building2, Clock, MessageSquareWarning, QrCode, UtensilsCrossed } from "lucide-react";
+import { BellRing, Building2, CalendarCheck, Clock, MessageSquareWarning, QrCode, UtensilsCrossed } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Field, FormAlert, Input, Select } from "@/components/ui/form";
+import { Field, FormAlert, Input, Select, Textarea } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { saveSettingsAction } from "./actions";
 
@@ -28,16 +28,30 @@ export function SettingsForm({ settings, meals }: { settings: Record<string, str
   return (
     <form action={action} className="space-y-5">
       <FormAlert state={state} />
-      <Section icon={<Building2 className="size-5" />} title="Hostel" description="Shown on sign-in, menus and (later) on messages to parents.">
+      <Section icon={<Building2 className="size-5" />} title="Hostel" description="Name and office contacts. The contacts appear at the bottom of emails to parents and on the parent app's Ask the office screen.">
         <Field label="College / hostel name" htmlFor="college_name" error={e.college_name}>
           <Input id="college_name" name="college_name" defaultValue={settings.college_name} invalid={!!e.college_name} />
         </Field>
+        <Field label="Office address" htmlFor="college_address" hint="Optional">
+          <Textarea id="college_address" name="college_address" rows={2} maxLength={300} defaultValue={settings.college_address ?? ""} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Office phone" htmlFor="college_phone" error={e.college_phone} hint="Optional">
+            <Input id="college_phone" name="college_phone" inputMode="tel" defaultValue={settings.college_phone ?? ""} invalid={!!e.college_phone} />
+          </Field>
+          <Field label="Office email" htmlFor="college_email" error={e.college_email} hint="Optional">
+            <Input id="college_email" name="college_email" type="email" defaultValue={settings.college_email ?? ""} invalid={!!e.college_email} />
+          </Field>
+        </div>
+        <p className="text-xs text-muted">The logo is the college&apos;s C.A.T logo, built into the apps and their home-screen icons.</p>
       </Section>
 
-      <Section icon={<UtensilsCrossed className="size-5" />} title="Meal timings" description="The scanner picks the meal automatically during these windows. Students missing a booked meal are counted after the window ends.">
+      <Section icon={<UtensilsCrossed className="size-5" />} title="Meals" description="Names and serving times. The scanner picks the meal automatically during these times and warns when a meal is scanned outside them. Students missing a booked meal are counted after the time ends.">
         {meals.map((m) => (
-          <div key={m.code} className="grid grid-cols-[1fr_auto_auto] items-end gap-3">
-            <p className="pb-3 text-sm font-semibold text-body">{m.name}</p>
+          <div key={m.code} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3">
+            <Field label="Name" htmlFor={`${m.code}_name`} error={e[`${m.code}_name`]}>
+              <Input id={`${m.code}_name`} name={`${m.code}_name`} defaultValue={m.name} maxLength={40} invalid={!!e[`${m.code}_name`]} />
+            </Field>
             <Field label="From" htmlFor={`${m.code}_start`} error={e[`${m.code}_start`]}>
               <Input id={`${m.code}_start`} name={`${m.code}_start`} type="time" defaultValue={m.start_time} className="w-32" invalid={!!e[`${m.code}_start`]} />
             </Field>
@@ -108,6 +122,24 @@ export function SettingsForm({ settings, meals }: { settings: Record<string, str
             </label>
           ))}
         </div>
+      </Section>
+
+      <Section icon={<CalendarCheck className="size-5" />} title="Leave rules" description="Checked when a student asks for leave and when it is approved. Who may approve is set in Roles & permissions (Leave & movement, Edit: approve or reject).">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Longest leave (days)" htmlFor="leave_max_days" error={e.leave_max_days} hint="0 means no limit">
+            <Input id="leave_max_days" name="leave_max_days" type="number" min={0} max={120} defaultValue={settings.leave_max_days || "0"} invalid={!!e.leave_max_days} />
+          </Field>
+          <Field label="Ask at least (hours before leaving)" htmlFor="leave_min_notice_hours" error={e.leave_min_notice_hours} hint="0 means students can ask right before leaving">
+            <Input id="leave_min_notice_hours" name="leave_min_notice_hours" type="number" min={0} max={168} defaultValue={settings.leave_min_notice_hours || "0"} invalid={!!e.leave_min_notice_hours} />
+          </Field>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4">
+          <input type="checkbox" name="leave_parent_ack_required" defaultChecked={settings.leave_parent_ack_required === "1"} className="mt-0.5 size-4 accent-brand-600" />
+          <span>
+            <span className="block text-sm font-semibold text-body">Parent must confirm before approval</span>
+            <span className="block text-xs text-muted">Leave can be approved only after a parent taps &ldquo;I&apos;m aware of this leave&rdquo; in the Parent App (students without a parent login are not held up).</span>
+          </span>
+        </label>
       </Section>
 
       <Section icon={<MessageSquareWarning className="size-5" />} title="Complaints" description="When staff mark a complaint resolved, the student is asked to confirm the fix.">

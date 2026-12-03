@@ -1,5 +1,6 @@
 import { execute, isDuplicate, query, queryOne } from "./db";
-import { currentMeal, getMeals, localDate, mealEnded, type MealType } from "./meals";
+import { currentMeal, formatTime, getMeals, hhmm, localDate, mealEnded, type MealType } from "./meals";
+import { EXTRA_REASONS, inServingTime } from "./serving-shared";
 import { getSettings } from "./settings";
 import { parseToken } from "./qr-token";
 import { verifyToken } from "./qr";
@@ -8,7 +9,7 @@ import { verifyToken } from "./qr";
 export type ScanStudent = { id: number; full_name: string; reg_no: string; food_preference: string; room_number: string | null; block_code: string | null; photo_v: number | null; allergies: string | null };
 
 export type ScanResult =
-  | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string; /** 1 = the meal, 2+ = repeat servings */ servingNo: number }
+  | { status: "served"; student: ScanStudent; planned: boolean; meal: string; servedAt: string; /** 1 = the meal, 2+ = repeat servings */ servingNo: number; /** Set when served outside the meal's serving time (QS-03) */ outsideTime?: string | null }
   /** Scanned again within a minute of being served: nothing new is recorded (the camera read the same phone twice) */
   | { status: "duplicate"; student: ScanStudent; meal: string; servedAt: string; servingNo: number }
   | { status: "not_booked"; student: ScanStudent; meal: string; reason: string }
@@ -39,7 +40,7 @@ export async function resolveMeal(code?: string | null): Promise<MealType | null
   return currentMeal(meals);
 }
 
-export async function serve(opts: { token?: string; studentId?: number; mealCode?: string | null; extra?: boolean; staffId: number }): Promise<ScanResult> {
+export async function serve(opts: { token?: string; studentId?: number; mealCode?: string | null; extra?: boolean; extraReason?: string | null; staffId: number }): Promise<ScanResult> {
   const meal = await resolveMeal(opts.mealCode);
   if (!meal) return { status: "rejected", message: "No meal is being served right now. Choose a meal at the top." };
   const date = localDate();
@@ -106,7 +107,7 @@ export async function serve(opts: { token?: string; studentId?: number; mealCode
     try {
       await execute(
         "INSERT INTO meal_servings (student_id, meal_date, meal_code, serving_no, served_by, method, planned, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [student.id, date, meal.code, servingNo, opts.staffId, method, planned ? 1 : 0, servingNo > 1 ? "repeat" : planned ? null : "extra"]
+        [student.id, date, meal.code, servingNo, opts.staffId, method, planned ? 1 : 0, servingNo > 1 ? "repeat" : planned ? null : `extra: ${EXTRA_REASONS[opts.extraReason ?? ""] ?? EXTRA_REASONS.other}`]
       );
       break;
     } catch (err) {
@@ -115,7 +116,9 @@ export async function serve(opts: { token?: string; studentId?: number; mealCode
     }
   }
   const row = await queryOne<{ served_at: string }>("SELECT served_at FROM meal_servings WHERE student_id = ? AND meal_date = ? AND meal_code = ? AND serving_no = ?", [student.id, date, meal.code, servingNo]);
-  return { status: "served", student: pick(student), planned, meal: meal.name, servedAt: row?.served_at ?? "", servingNo };
+  // Served outside the meal's time (with a short grace): still recorded, but the counter is told (QS-03)
+  const outsideTime = inServingTime(meal, hhmm(new Date())) ? null : `${meal.name} is served ${formatTime(meal.start_time)} – ${formatTime(meal.end_time)}`;
+  return { status: "served", student: pick(student), planned, meal: meal.name, servedAt: row?.served_at ?? "", servingNo, outsideTime };
 }
 
 /** A student scanned again within this many seconds isn't served again (the camera read the same phone twice). */

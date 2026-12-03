@@ -148,6 +148,8 @@ export async function RoomRoundPage({ session, roomId, basePath }: { session: Se
           return { code: m.code, name: m.name, tone: { tile: c.tile, soft: c.soft, text: c.text, ring: c.ring } };
         })}
         locked={locked}
+        lateEdit={info.locked && !locked}
+        cutoff={formatTime(info.cutoff)}
         nextHref={next ? `${basePath}/${next.id}` : null}
         doneHref={basePath}
       />

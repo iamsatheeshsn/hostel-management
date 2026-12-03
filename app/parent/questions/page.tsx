@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CheckCheck, Clock, MessageSquareReply, MessagesSquare, Phone } from "lucide-react";
+import { Building2, CheckCheck, Clock, Mail, MessageSquareReply, MessagesSquare, Phone } from "lucide-react";
+import { getSettings } from "@/lib/settings";
 import { requireRole } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { myChildren } from "@/lib/parent";
@@ -15,10 +16,12 @@ export const metadata: Metadata = { title: "Ask the office" };
 /** PP-08: the parent's questions to the hostel office, with the office's replies. */
 export default async function ParentQuestions() {
   const session = await requireRole("parent");
-  const [kids, list] = await Promise.all([
+  const [kids, list, settings] = await Promise.all([
     myChildren(session.uid),
     query<ParentQuery>(`${QUERY_SELECT} WHERE q.parent_user_id = ? ORDER BY q.status = 'closed', q.created_at DESC LIMIT 50`, [session.uid]),
+    getSettings(),
   ]);
+  const office = { address: settings.college_address?.trim(), phone: settings.college_phone?.trim(), email: settings.college_email?.trim() };
   const warden = kids.find((k) => k.warden_mobile);
   const open = list.filter((q) => q.status !== "closed");
   const closed = list.filter((q) => q.status === "closed");
@@ -40,6 +43,32 @@ export default async function ParentQuestions() {
             <b className="font-semibold">Urgent?</b> Call {warden.warden_name ?? "the warden"} instead of writing.
           </span>
         </a>
+      )}
+
+      {(office.address || office.phone || office.email) && (
+        <section>
+          <SectionLabel>Hostel office</SectionLabel>
+          <AppCard className="divide-y divide-line/70 overflow-hidden">
+            {office.phone && (
+              <a href={`tel:${office.phone.replace(/\s/g, "")}`} className="flex items-center gap-3 px-4 py-3 transition active:bg-canvas">
+                <Phone className="size-4 shrink-0 text-brand-600" />
+                <span className="num text-[14px] font-semibold text-body">{office.phone}</span>
+              </a>
+            )}
+            {office.email && (
+              <a href={`mailto:${office.email}`} className="flex items-center gap-3 px-4 py-3 transition active:bg-canvas">
+                <Mail className="size-4 shrink-0 text-brand-600" />
+                <span className="min-w-0 truncate text-[14px] font-semibold text-body">{office.email}</span>
+              </a>
+            )}
+            {office.address && (
+              <p className="flex items-start gap-3 px-4 py-3 text-[13px] text-muted">
+                <Building2 className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                <span className="min-w-0 whitespace-pre-line">{office.address}</span>
+              </p>
+            )}
+          </AppCard>
+        </section>
       )}
 
       {open.length > 0 && (

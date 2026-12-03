@@ -57,6 +57,17 @@ async function restoreMeals(studentId: number, returnAt: string, toAt: string, c
 }
 
 export async function submitLeave(studentId: number, userId: number, v: { type: string; fromAt: string; toAt: string; reason: string; destination: string; contact: string }) {
+  // ST-04 leave rules from Admin > Settings
+  const rules = await getSettings();
+  const ms = (d: string) => new Date(d.replace(" ", "T")).getTime();
+  const maxDays = Number(rules.leave_max_days) || 0;
+  const notice = Number(rules.leave_min_notice_hours) || 0;
+  if (maxDays && ms(v.toAt) - ms(v.fromAt) > maxDays * 86_400_000) {
+    throw new DomainError(`Leave can be at most ${maxDays} day${maxDays === 1 ? "" : "s"}. For longer leave, speak to the hostel office.`);
+  }
+  if (notice && ms(v.fromAt) - Date.now() < notice * 3_600_000) {
+    throw new DomainError(`Ask at least ${notice} hour${notice === 1 ? "" : "s"} before you leave. For an urgent leave, speak to the warden.`);
+  }
   const overlap = await queryOne<{ id: number }>(
     "SELECT id FROM leave_requests WHERE student_id = ? AND status IN ('pending','approved') AND from_at < ? AND COALESCE(ext_to_at, to_at) > ?",
     [studentId, v.toAt, v.fromAt]
@@ -92,6 +103,16 @@ export async function decideLeave(leaveId: number, approve: boolean, note: strin
     );
     if (!l) throw new DomainError("Leave request not found.");
     if (l.status !== "pending") throw new DomainError("This request has already been decided.");
+    // ST-04: when switched on, a parent who has the Parent App must confirm before approval
+    if (approve && (await getSettings()).leave_parent_ack_required === "1") {
+      const ack = await queryOne<{ ack: string | null; has_parent: number }>(
+        `SELECT parent_ack_at AS ack, EXISTS (SELECT 1 FROM student_parents sp JOIN parents p ON p.id = sp.parent_id WHERE sp.student_id = ? AND p.user_id IS NOT NULL) AS has_parent
+           FROM leave_requests WHERE id = ?`,
+        [l.student_id, leaveId],
+        conn
+      );
+      if (!ack?.ack && Number(ack?.has_parent) === 1) throw new DomainError("Waiting for the parent to confirm this leave in the Parent App. It can be approved once they tap “I’m aware” (or switch the rule off in Settings).");
+    }
     await execute("UPDATE leave_requests SET status = ?, decided_by = ?, decided_at = NOW(), decision_note = ? WHERE id = ?", [approve ? "approved" : "rejected", byUser, note || null, leaveId], conn);
     if (approve) await excludeMeals(l.student_id, l.from_at, l.to_at, byUser, conn);
     await audit(byUser, approve ? "approve" : "reject", "leave", leaveId, { note }, conn);

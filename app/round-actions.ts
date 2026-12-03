@@ -25,6 +25,11 @@ export async function saveRoomRoundAction(_prev: FormState, form: FormData): Pro
   if (info.locked && session.role !== "admin") {
     return { message: `Headcount closed at ${info.cutoff}. Ask the admin to make late changes.` };
   }
+  // FH-08: a change after the cut-off needs a reason, kept in the Activity log
+  const lateReason = String(form.get("late_reason") ?? "").trim().slice(0, 200);
+  if (info.locked && lateReason.length < 3) {
+    return { message: "Give a reason for the late change.", errors: { late_reason: "Say why the headcount is changed after the cut-off." } };
+  }
 
   const occupants = await query<{ id: number; status: string }>(
     `SELECT s.id, s.status FROM room_allocations ra JOIN students s ON s.id = ra.student_id
@@ -60,7 +65,7 @@ export async function saveRoomRoundAction(_prev: FormState, form: FormData): Pro
         );
       }
     }
-    await audit(session.uid, info.locked ? "late_headcount" : "headcount", "room", roomId, { night: info.night, students: entries.length }, conn);
+    await audit(session.uid, info.locked ? "late_headcount" : "headcount", "room", roomId, { night: info.night, students: entries.length, ...(info.locked ? { reason: lateReason } : {}) }, conn);
   });
   // Newly absent students without leave: alert the office (and parents, if switched on)
   const settings = await getSettings();

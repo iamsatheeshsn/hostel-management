@@ -182,7 +182,12 @@ function mailer() {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function emailHtml(college: string, subject: string, body: string, link?: string | null) {
+/** "Address · Phone · Email" from Admin > Settings (ST-01), or "" when none is set. */
+export function officeContact(settings: Record<string, string>) {
+  return [settings.college_address, settings.college_phone, settings.college_email].map((x) => (x ?? "").trim()).filter(Boolean).join(" · ");
+}
+
+export function emailHtml(college: string, subject: string, body: string, link?: string | null, contact?: string) {
   const base = process.env.APP_URL || "";
   return `<!doctype html><html><body style="margin:0;background:#f5f3ee;font-family:Segoe UI,Arial,sans-serif;color:#1a2421">
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
@@ -193,7 +198,7 @@ export function emailHtml(college: string, subject: string, body: string, link?:
       <p style="margin:0;font-size:15px;line-height:1.6;white-space:pre-line">${esc(body)}</p>
       ${link && base ? `<p style="margin:24px 0 0"><a href="${esc(base + link)}" style="background:#157256;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px">Open the parent app</a></p>` : ""}
     </td></tr>
-    <tr><td style="padding:16px 28px;border-top:1px solid #e6e2d8;color:#6a746f;font-size:12px">This is an automatic message from the hostel office. Please do not reply to this email.</td></tr>
+    <tr><td style="padding:16px 28px;border-top:1px solid #e6e2d8;color:#6a746f;font-size:12px">This is an automatic message from the hostel office. Please do not reply to this email.${contact ? `<br>Hostel office: ${esc(contact)}` : ""}</td></tr>
   </table></td></tr></table></body></html>`;
 }
 
@@ -218,7 +223,7 @@ export async function sendEmailNow(opts: {
       replyTo: opts.replyTo || undefined,
       subject: opts.subject,
       text: opts.text,
-      html: emailHtml(settings.college_name || "College Hostel", opts.subject, opts.text, null),
+      html: emailHtml(settings.college_name || "College Hostel", opts.subject, opts.text, null, officeContact(settings)),
       attachments: opts.attachments,
     });
     return { status: "sent" };
@@ -227,7 +232,7 @@ export async function sendEmailNow(opts: {
   }
 }
 
-async function sendEmail(n: { to_address: string; subject: string; body: string; link: string | null }, college: string) {
+async function sendEmail(n: { to_address: string; subject: string; body: string; link: string | null }, college: string, contact?: string) {
   const t = mailer();
   if (!t) return { status: "skipped" as const, error: "Email is not set up yet (add SMTP settings to .env.local)" };
   await t.sendMail({
@@ -235,7 +240,7 @@ async function sendEmail(n: { to_address: string; subject: string; body: string;
     to: n.to_address,
     subject: n.subject,
     text: n.body,
-    html: emailHtml(college, n.subject, n.body, n.link),
+    html: emailHtml(college, n.subject, n.body, n.link, contact),
   });
   return { status: "sent" as const };
 }
@@ -272,7 +277,7 @@ export async function processQueue() {
     );
     for (const n of rows) {
       try {
-        const r = n.channel === "email" ? await sendEmail(n, settings.college_name || "Hostel") : await sendWhatsApp(n, settings.whatsapp_template || "hostel_alert");
+        const r = n.channel === "email" ? await sendEmail(n, settings.college_name || "Hostel", officeContact(settings)) : await sendWhatsApp(n, settings.whatsapp_template || "hostel_alert");
         await execute("UPDATE notifications SET status = ?, error = ?, attempts = attempts + 1, sent_at = IF(? = 'sent', NOW(), sent_at) WHERE id = ?", [r.status, "error" in r ? (r.error ?? null) : null, r.status, n.id]);
       } catch (err) {
         const msg = (err instanceof Error ? err.message : String(err)).slice(0, 250);
